@@ -64,7 +64,7 @@ export class VeSyncAirBaseV2 extends VeSyncAirBypass {
             return false;
         }
 
-        // Only apply extended handling to bypassV2 purifiers (Vital/Everest)
+        // Only apply extended handling to bypassV2 purifiers (Vital/Everest/Eleva)
         if (!this.requiresPowerSwitchPayload()) {
             return true;
         }
@@ -220,7 +220,7 @@ export class VeSyncAirBaseV2 extends VeSyncAirBypass {
      */
     private requiresPowerSwitchPayload(): boolean {
         const type = (this.deviceType || '').toUpperCase();
-        return type.startsWith('LAP-V') || type.startsWith('LAP-EL');
+        return type.startsWith('LAP-V') || type.startsWith('LAP-EL') || type.startsWith('LAP-C341S');
     }
 
     override shouldPollDetailsWhenOffline(): boolean {

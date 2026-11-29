@@ -65,6 +65,11 @@ export const fanModules: Record<string, new (details: Record<string, any>, manag
     'LAP-EL551S-AEUR': VeSyncAirBaseV2,
     'LAP-EL551S-WEU': VeSyncAirBaseV2,
     'LAP-EL551S-WUS': VeSyncAirBaseV2,
+
+    // Eleva 300X Series - Using VeSyncAirBaseV2
+    'LAP-C341S-WUS': VeSyncAirBaseV2,
+    'LAP-C341S-WUSZ': VeSyncAirBaseV2,
+    'LAP-C341S-WEU': VeSyncAirBaseV2,
     
     // LTF Series
     'LTF-F422S-KEU': VeSyncTowerFan,
