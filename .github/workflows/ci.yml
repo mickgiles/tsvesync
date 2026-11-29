@@ -24,3 +24,4 @@ jobs:
       - run: npm run test:child-lock
       - run: npm run test:everest
       - run: npm run test:token-refresh
+      - run: npm run test:eleva
