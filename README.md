@@ -18,7 +18,7 @@ A TypeScript library for interacting with VeSync smart home devices. This librar
 
 - Full TypeScript support with type definitions
 - Support for multiple device types:
-  - Air Purifiers (Core200S, Core300S, Core400S, Core600S, LV-PUR131S, Vital100S, Vital200S, EverestAir)
+  - Air Purifiers (Core200S, Core300S, Core400S, Core600S, LV-PUR131S, Vital100S, Vital200S, EverestAir, Eleva300X)
   - Humidifiers (Classic300S, Classic200S, Dual200S, LV600S, OasisMist series, Superior6000S)
   - Smart Bulbs (ESL100, ESL100CW, ESL100MC, XYD0001)
   - Outlets (15A, 10A, 7A models)
@@ -56,6 +56,10 @@ A TypeScript library for interacting with VeSync smart home devices. This librar
 - Vital200S
   - Features: Air quality monitoring, Pet mode
   - Modes: Manual, Auto, Sleep, Pet
+  - Fan speeds: 1-4
+- Eleva300X (LAP-C341S)
+  - Features: Air quality monitoring (PM2.5, PM10), Child lock, Display
+  - Modes: Manual, Auto, Sleep
   - Fan speeds: 1-4
 - EverestAir
   - Features: Air quality monitoring, Fan rotation, Turbo mode
