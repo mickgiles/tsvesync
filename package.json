@@ -13,7 +13,8 @@
     "version": "git add -A src",
     "postversion": "git push && git push --tags",
     "test:token-refresh": "ts-node test/token-refresh-retry.test.ts",
-    "test:tower-fan": "ts-node test/tower-fan-parity.test.ts"
+    "test:tower-fan": "ts-node test/tower-fan-parity.test.ts",
+    "test:eleva": "ts-node test/eleva-300x.test.ts"
   },
   "keywords": [
     "vesync",
