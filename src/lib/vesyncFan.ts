@@ -238,6 +238,29 @@ export const fanConfig: FanConfig = {
         modes: ['sleep', 'manual', 'auto', 'turbo'],
         autoPreferences: ['default', 'efficient', 'quiet']
     },
+
+    // Eleva 300X: bypassV2 API like Vital, 4 manual levels plus sleep, reports PM2.5 and PM10
+    'LAP-C341S-WUS': {
+        module: 'VeSyncAirBaseV2',
+        features: ['display', 'child_lock', 'air_quality', 'timer', 'fan_speed', 'auto_mode', 'sleep_mode', 'filter_life'],
+        levels: [1, 2, 3, 4],
+        modes: ['sleep', 'manual', 'auto'],
+        autoPreferences: ['default', 'efficient', 'quiet']
+    },
+    'LAP-C341S-WUSZ': {
+        module: 'VeSyncAirBaseV2',
+        features: ['display', 'child_lock', 'air_quality', 'timer', 'fan_speed', 'auto_mode', 'sleep_mode', 'filter_life'],
+        levels: [1, 2, 3, 4],
+        modes: ['sleep', 'manual', 'auto'],
+        autoPreferences: ['default', 'efficient', 'quiet']
+    },
+    'LAP-C341S-WEU': {
+        module: 'VeSyncAirBaseV2',
+        features: ['display', 'child_lock', 'air_quality', 'timer', 'fan_speed', 'auto_mode', 'sleep_mode', 'filter_life'],
+        levels: [1, 2, 3, 4],
+        modes: ['sleep', 'manual', 'auto'],
+        autoPreferences: ['default', 'efficient', 'quiet']
+    },
     
     // LTF Series
     'LTF-F422S-KEU': {
@@ -475,6 +498,9 @@ export abstract class VeSyncFan extends VeSyncBaseDevice {
 
             // Everest series
             { patterns: ['LAP-EL551S'], configKey: 'LAP-EL551S-AUS' },
+
+            // Eleva series
+            { patterns: ['C341S'], configKey: 'LAP-C341S-WUS' },
         ];
 
         // Check each mapping

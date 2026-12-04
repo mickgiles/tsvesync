@@ -81,6 +81,8 @@ function objectFactory(details: Record<string, any>, manager: VeSync): [string, 
         const prefixMap: Record<string, DeviceCategory> = {
             // Fans
             'Core': 'fans',
+            // More specific than 'LAP' so unlisted Eleva variants don't fall to the first LAP class
+            'LAP-C341S': 'fans',
             'LAP': 'fans',
             'LTF': 'fans',
             'Classic': 'fans',
@@ -113,10 +115,12 @@ function objectFactory(details: Record<string, any>, manager: VeSync): [string, 
                 // Try to find a base class in this category's modules
                 const modules = allModules[cat];
                 for (const [moduleType, ModuleClass] of Object.entries(modules)) {
-                    const baseType = moduleType.split('-')[0]; // e.g., ESL100 from ESL100-USA
-                    if (deviceType.startsWith(baseType)) {
+                    // Hyphenated prefixes (e.g. LAP-C341S) only match modules sharing that prefix;
+                    // otherwise compare the leading segment, e.g., ESL100 from ESL100-USA
+                    const baseType = moduleType.split('-')[0];
+                    if (prefix.includes('-') ? moduleType.startsWith(prefix) : deviceType.startsWith(baseType)) {
                         DeviceClass = ModuleClass;
-                        logger.debug(`Found base type match: ${deviceType} -> ${baseType}`);
+                        logger.debug(`Found base type match: ${deviceType} -> ${moduleType}`);
                         break;
                     }
                 }
