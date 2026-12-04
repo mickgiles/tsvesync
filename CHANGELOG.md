@@ -5,10 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.8.0] - 2026-12-04
 
 ### Added
-- **Eleva 300X Support**: Map `LAP-C341S-WUS`, `LAP-C341S-WUSZ` and `LAP-C341S-WEU` to `VeSyncAirBaseV2` with four manual speed levels, sleep/manual/auto modes and PM2.5/PM10 air quality. The spec is in `api/vesyncfan/LAP-C341S-WUSZ.yaml`, following pyvesync's `VeSyncAirEleva`. Unlisted `LAP-C341S` regional variants resolve through a `LAP-C341S` prefix fallback instead of the first LAP class.
+- **Eleva 300X Support** ([#11](https://github.com/mickgiles/tsvesync/pull/11)): Map `LAP-C341S-WUS`, `LAP-C341S-WUSZ` and `LAP-C341S-WEU` to `VeSyncAirBaseV2` with four manual speed levels, sleep/manual/auto modes and PM2.5/PM10 air quality. The spec is in `api/vesyncfan/LAP-C341S-WUSZ.yaml`, following pyvesync's `VeSyncAirEleva`. Unlisted `LAP-C341S` regional variants resolve through a `LAP-C341S` prefix fallback instead of the first LAP class.
+
+### Tests
+- **Eleva Coverage**: New `test:eleva` script, run in CI, checks the regional registrations and config, routes an unlisted `LAP-C341S-WJP` through device discovery, and asserts the exact power, speed and mode payloads.
 
 ## [1.7.2] - 2026-11-06
 
