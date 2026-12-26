@@ -60,8 +60,9 @@ A TypeScript library for interacting with VeSync smart home devices. This librar
   - Fan speeds: 1-4
 - Vital Pet Pro (LAP-P501S)
   - Features: Air quality monitoring, Child lock, Display
-  - Modes: Manual, Sleep
+  - Modes: Manual, Sleep, Auto (OdorShield Quiet, Balanced or Performance)
   - Fan speeds: 1-3
+  - Call `getDetails()` before enabling the display or changing child lock to preserve the device preferences.
 - Eleva300X (LAP-C341S)
   - Features: Air quality monitoring (PM2.5, PM10), Child lock, Display
   - Modes: Manual, Auto, Sleep

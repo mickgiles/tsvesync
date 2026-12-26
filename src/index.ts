@@ -7,6 +7,8 @@ export { VeSyncOutlet7A, VeSyncOutlet10A, VeSyncOutlet15A, VeSyncOutdoorPlug } f
 export { VeSyncBulb } from './lib/vesyncBulb';
 export { VeSyncWallSwitch, VeSyncDimmerSwitch } from './lib/vesyncSwitchImpl';
 
+export { VeSyncAirVitalPetPro } from './lib/fans/vitalPetPro';
+
 // Tower fan API
 export { VeSyncTowerFan } from './lib/fans/towerFan';
 export { VeSyncDehumidifier, DEHUMIDIFIER_MODES, DEHUMIDIFIER_HUMIDITY_RANGE } from './lib/fans/dehumidifier';

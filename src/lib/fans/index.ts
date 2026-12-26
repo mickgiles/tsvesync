@@ -1,5 +1,6 @@
 import { VeSyncAirBypass } from './airBypass';
 import { VeSyncAirBaseV2 } from './airBaseV2';
+import { VeSyncAirVitalPetPro } from './vitalPetPro';
 import { VeSyncAir131 } from './air131';
 import { VeSyncTowerFan } from './towerFan';
 import { VeSyncDehumidifier } from './dehumidifier';
@@ -15,6 +16,7 @@ import { VeSync } from '../vesync';
 // Re-export all classes
 export { VeSyncAirBypass } from './airBypass';
 export { VeSyncAirBaseV2 } from './airBaseV2';
+export { VeSyncAirVitalPetPro } from './vitalPetPro';
 export { VeSyncAir131 } from './air131';
 export { VeSyncTowerFan } from './towerFan';
 export { VeSyncDehumidifier } from './dehumidifier';
@@ -68,9 +70,12 @@ export const fanModules: Record<string, new (details: Record<string, any>, manag
     'LAP-EL551S-WEU': VeSyncAirBaseV2,
     'LAP-EL551S-WUS': VeSyncAirBaseV2,
 
-    // Vital Pet Pro Series - Using VeSyncAirBaseV2
-    'LAP-P501S-WUSR': VeSyncAirBaseV2,
-    'LAP-P501S-AUSR': VeSyncAirBaseV2,
+    // Vital Pet Pro
+    'LAP-P501S-WUSR': VeSyncAirVitalPetPro,
+    'LAP-P501S-AUSR': VeSyncAirVitalPetPro,
+    'LAP-P501S-AUKR': VeSyncAirVitalPetPro,
+    'LAP-P501S-AJPR': VeSyncAirVitalPetPro,
+    'LAP-P501S-AASR': VeSyncAirVitalPetPro,
 
     // Eleva 300X Series - Using VeSyncAirBaseV2
     'LAP-C341S-WUS': VeSyncAirBaseV2,

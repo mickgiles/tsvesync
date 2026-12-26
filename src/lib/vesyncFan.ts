@@ -8,7 +8,7 @@ import { logger } from './logger';
 import { Helpers } from './helpers';
 
 interface FanConfigEntry {
-    module: 'VeSyncAirBypass' | 'VeSyncHumidifier' | 'VeSyncWarmHumidifier' | 'VeSyncTowerFan' | 'VeSyncDehumidifier' | 'VeSyncAirBaseV2' | 'VeSyncSuperior6000S' | 'VeSyncHumid1000S' | 'VeSyncHumid200S' | 'VeSyncAir131';
+    module: 'VeSyncAirBypass' | 'VeSyncHumidifier' | 'VeSyncWarmHumidifier' | 'VeSyncTowerFan' | 'VeSyncAirVitalPetPro' | 'VeSyncDehumidifier' | 'VeSyncAirBaseV2' | 'VeSyncSuperior6000S' | 'VeSyncHumid1000S' | 'VeSyncHumid200S' | 'VeSyncAir131';
     features: string[];
     levels?: number[];
     modes?: ReadonlyArray<string>;
@@ -18,6 +18,14 @@ interface FanConfigEntry {
 interface FanConfig {
     [key: string]: FanConfigEntry;
 }
+
+const vitalPetPro: FanConfigEntry = {
+    module: 'VeSyncAirVitalPetPro',
+    features: ['display', 'child_lock', 'air_quality', 'timer', 'fan_speed', 'sleep_mode', 'auto_mode', 'filter_life'],
+    levels: [1, 2, 3],
+    modes: ['sleep', 'manual', 'auto'],
+    autoPreferences: ['odorShieldQuiet', 'odorShieldBalanced', 'odorShieldPerformance']
+};
 
 // Fan configuration
 export const fanConfig: FanConfig = {
@@ -239,19 +247,12 @@ export const fanConfig: FanConfig = {
         autoPreferences: ['default', 'efficient', 'quiet']
     },
 
-    // Vital Pet Pro: bypassV2 API like Vital, 3 manual levels plus sleep. The device rejects auto and pet work modes.
-    'LAP-P501S-WUSR': {
-        module: 'VeSyncAirBaseV2',
-        features: ['display', 'child_lock', 'air_quality', 'timer', 'fan_speed', 'sleep_mode', 'filter_life'],
-        levels: [1, 2, 3],
-        modes: ['sleep', 'manual']
-    },
-    'LAP-P501S-AUSR': {
-        module: 'VeSyncAirBaseV2',
-        features: ['display', 'child_lock', 'air_quality', 'timer', 'fan_speed', 'sleep_mode', 'filter_life'],
-        levels: [1, 2, 3],
-        modes: ['sleep', 'manual']
-    },
+    // Vital Pet Pro
+    'LAP-P501S-WUSR': vitalPetPro,
+    'LAP-P501S-AUSR': vitalPetPro,
+    'LAP-P501S-AUKR': vitalPetPro,
+    'LAP-P501S-AJPR': vitalPetPro,
+    'LAP-P501S-AASR': vitalPetPro,
 
     // Eleva 300X: bypassV2 API like Vital, 4 manual levels plus sleep, reports PM2.5 and PM10
     'LAP-C341S-WUS': {
@@ -522,7 +523,7 @@ export abstract class VeSyncFan extends VeSyncBaseDevice {
             { patterns: ['LAP-EL551S'], configKey: 'LAP-EL551S-AUS' },
 
             // Vital Pet Pro series
-            { patterns: ['P501S'], configKey: 'LAP-P501S-WUSR' },
+            { patterns: ['LAP-P501S'], configKey: 'LAP-P501S-WUSR' },
 
             // Eleva series
             { patterns: ['C341S'], configKey: 'LAP-C341S-WUS' },
