@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- **Dehumidifier Support**: New `VeSyncDehumidifier` class for the Levoit `LDH-H251S-WUS`, covering power, target humidity (35-70%), auto and ventilation modes, fan levels 1-3, display and child lock. Status is read with `getDeHumidifierStatus` and exposes current humidity, work state, filter life, tank presence and error codes. Devices with the `LDH` prefix are now routed to the fans category during discovery.
+
+### Tests
+- **Dehumidifier Coverage**: New `test:dehumidifier` script, run in CI, checks registration, status parsing, request payloads, input validation and device-level rejections.
+
 ## [1.8.1] - 2026-12-16
 
 ### Changed

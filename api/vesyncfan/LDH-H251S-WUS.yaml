@@ -1,0 +1,117 @@
+# Dehumidifier request contracts, captured from a live LDH-H251S-WUS.
+# pyvesync has no dehumidifier support to align with at the time of writing.
+# Authentication headers and metadata are supplied by Helpers at runtime.
+update:
+  method: post
+  url: /cloud/v2/deviceManaged/bypassV2
+  json_object:
+    method: bypassV2
+    cid: LDH-H251S-WUS-CID
+    configModule: ConfigModule
+    payload:
+      method: getDeHumidifierStatus
+      source: APP
+      data: {}
+turn_on:
+  method: post
+  url: /cloud/v2/deviceManaged/bypassV2
+  json_object:
+    method: bypassV2
+    cid: LDH-H251S-WUS-CID
+    configModule: ConfigModule
+    payload:
+      method: setSwitch
+      source: APP
+      data:
+        powerSwitch: 1
+        switchIdx: 0
+turn_off:
+  method: post
+  url: /cloud/v2/deviceManaged/bypassV2
+  json_object:
+    method: bypassV2
+    cid: LDH-H251S-WUS-CID
+    configModule: ConfigModule
+    payload:
+      method: setSwitch
+      source: APP
+      data:
+        powerSwitch: 0
+        switchIdx: 0
+# Accepted range is 35-70; values outside it return device code 11003000.
+set_humidity:
+  method: post
+  url: /cloud/v2/deviceManaged/bypassV2
+  json_object:
+    method: bypassV2
+    cid: LDH-H251S-WUS-CID
+    configModule: ConfigModule
+    payload:
+      method: setTargetHumidity
+      source: APP
+      data:
+        targetHumidity: 45
+# Accepted work modes: auto, ventilation.
+set_auto_mode:
+  method: post
+  url: /cloud/v2/deviceManaged/bypassV2
+  json_object:
+    method: bypassV2
+    cid: LDH-H251S-WUS-CID
+    configModule: ConfigModule
+    payload:
+      method: setWorkMode
+      source: APP
+      data:
+        workMode: auto
+set_ventilation_mode:
+  method: post
+  url: /cloud/v2/deviceManaged/bypassV2
+  json_object:
+    method: bypassV2
+    cid: LDH-H251S-WUS-CID
+    configModule: ConfigModule
+    payload:
+      method: setWorkMode
+      source: APP
+      data:
+        workMode: ventilation
+# Levels 1-3. Setting a level switches the device to ventilation mode.
+change_fan_speed:
+  method: post
+  url: /cloud/v2/deviceManaged/bypassV2
+  json_object:
+    method: bypassV2
+    cid: LDH-H251S-WUS-CID
+    configModule: ConfigModule
+    payload:
+      method: setLevel
+      source: APP
+      data:
+        levelIdx: 0
+        levelType: wind
+        manualSpeedLevel: 2
+set_display:
+  method: post
+  url: /cloud/v2/deviceManaged/bypassV2
+  json_object:
+    method: bypassV2
+    cid: LDH-H251S-WUS-CID
+    configModule: ConfigModule
+    payload:
+      method: setDisplay
+      source: APP
+      data:
+        screenSwitch: 1
+set_child_lock:
+  method: post
+  url: /cloud/v2/deviceManaged/bypassV2
+  json_object:
+    method: bypassV2
+    cid: LDH-H251S-WUS-CID
+    configModule: ConfigModule
+    payload:
+      method: setChildLock
+      source: APP
+      data:
+        childLockSwitch: 1
