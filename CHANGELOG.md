@@ -5,13 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.9.1] - 2026-12-25
 
 ### Fixed
-- **Vital Pet Pro Support**: Map `LAP-P501S-WUSR` and `LAP-P501S-AUSR` to `VeSyncAirBaseV2`. The model previously fell through to `VeSyncAirBypass` with an empty configuration, so a running purifier was reported as off with no mode or speed. It is now configured with fan levels 1-3 and the sleep and manual modes the device accepts, and unlisted `LAP-P501S` variants resolve to the same class.
+- **Vital Pet Pro** ([#14](https://github.com/mickgiles/tsvesync/pull/14)) now reports power, mode, speed, PM2.5 and filter life through the bypassV2 purifier API. Previously, a running LAP-P501S could appear off. The model-specific `VeSyncAirBaseV2` subclass covers all five regional variants listed in pyvesync.
+- Use the last known OdorShield profile for Auto, defaulting to Balanced. Manual restores the last manual speed (1–3). Display and child lock preserve device preferences. Timer commands use the V2 API. Device errors leave the last confirmed state intact.
 
 ### Tests
-- **Vital Pet Pro Coverage**: New `test:vital-pet-pro` script, run in CI, checks registration, configuration, status parsing and request payloads.
+- Added `npm run test:vital-pet-pro` to CI for discovery, payloads, status parsing and rejected commands.
 
 ## [1.9.0] - 2026-12-25
 
