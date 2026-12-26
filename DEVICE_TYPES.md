@@ -61,11 +61,16 @@
   - LTF-F422S-WUSR
   - LTF-F422_WJP
 
+## Dehumidifiers
+- LDH-H251S Series
+  - LDH-H251S-WUS
+
 ## Model Number Prefixes
 - **LAP**: Levoit Air Purifier
 - **LUH**: Levoit Ultrasonic Humidifier
 - **LEH**: Levoit Evaporative Humidifier
 - **LTF**: Levoit Tower Fan
+- **LDH**: Levoit Dehumidifier
 - **ESW**: Etekcity Smart Wall (outlet/switch)
 - **ESO**: Etekcity Smart Outdoor
 - **ESL**: Etekcity Smart Light 

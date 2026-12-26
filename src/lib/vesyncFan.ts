@@ -8,7 +8,7 @@ import { logger } from './logger';
 import { Helpers } from './helpers';
 
 interface FanConfigEntry {
-    module: 'VeSyncAirBypass' | 'VeSyncHumidifier' | 'VeSyncWarmHumidifier' | 'VeSyncTowerFan' | 'VeSyncAirBaseV2' | 'VeSyncSuperior6000S' | 'VeSyncHumid1000S' | 'VeSyncHumid200S' | 'VeSyncAir131';
+    module: 'VeSyncAirBypass' | 'VeSyncHumidifier' | 'VeSyncWarmHumidifier' | 'VeSyncTowerFan' | 'VeSyncDehumidifier' | 'VeSyncAirBaseV2' | 'VeSyncSuperior6000S' | 'VeSyncHumid1000S' | 'VeSyncHumid200S' | 'VeSyncAir131';
     features: string[];
     levels?: number[];
     modes?: ReadonlyArray<string>;
@@ -262,6 +262,14 @@ export const fanConfig: FanConfig = {
         autoPreferences: ['default', 'efficient', 'quiet']
     },
     
+    // LDH Series: dehumidifiers. A manual fan level puts the device in ventilation mode.
+    'LDH-H251S-WUS': {
+        module: 'VeSyncDehumidifier',
+        features: ['display', 'child_lock', 'fan_speed', 'humidity', 'target_humidity', 'filter_life', 'auto_mode'],
+        levels: [1, 2, 3],
+        modes: ['auto', 'ventilation']
+    },
+
     // LTF Series
     'LTF-F422S-KEU': {
         module: 'VeSyncTowerFan',
@@ -501,6 +509,9 @@ export abstract class VeSyncFan extends VeSyncBaseDevice {
 
             // Eleva series
             { patterns: ['C341S'], configKey: 'LAP-C341S-WUS' },
+
+            // Dehumidifiers
+            { patterns: ['LDH-H251S'], configKey: 'LDH-H251S-WUS' },
         ];
 
         // Check each mapping

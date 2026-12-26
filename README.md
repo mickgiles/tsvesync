@@ -23,6 +23,7 @@ A TypeScript library for interacting with VeSync smart home devices. This librar
   - Smart Bulbs (ESL100, ESL100CW, ESL100MC, XYD0001)
   - Outlets (15A, 10A, 7A models)
   - Smart Tower Fans (LTF-F422S series)
+  - Dehumidifiers (LDH-H251S)
 - Real-time device status and control
 - Energy monitoring for supported devices
 - Air quality monitoring for supported purifiers
@@ -98,6 +99,12 @@ A TypeScript library for interacting with VeSync smart home devices. This librar
 - Superior6000S
   - Modes: Auto, Humidity, Sleep, Manual
   - Mist levels: 1-9
+
+### Dehumidifiers
+- LDH-H251S
+  - Features: Target humidity (35-70%), Humidity monitoring, Filter life, Child lock, Display
+  - Modes: Auto, Ventilation
+  - Fan speeds: 1-3 (ventilation mode)
 
 ### Smart Bulbs
 - ESL100

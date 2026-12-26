@@ -2,6 +2,7 @@ import { VeSyncAirBypass } from './airBypass';
 import { VeSyncAirBaseV2 } from './airBaseV2';
 import { VeSyncAir131 } from './air131';
 import { VeSyncTowerFan } from './towerFan';
+import { VeSyncDehumidifier } from './dehumidifier';
 import { VeSyncHumidifier } from './humidifier';
 import { VeSyncWarmHumidifier } from './warmHumidifier';
 import { VeSyncHumid200300S } from './humid200300S';
@@ -16,6 +17,7 @@ export { VeSyncAirBypass } from './airBypass';
 export { VeSyncAirBaseV2 } from './airBaseV2';
 export { VeSyncAir131 } from './air131';
 export { VeSyncTowerFan } from './towerFan';
+export { VeSyncDehumidifier } from './dehumidifier';
 export { VeSyncHumidifier } from './humidifier';
 export { VeSyncWarmHumidifier } from './warmHumidifier';
 export { VeSyncHumid200300S } from './humid200300S';
@@ -109,6 +111,9 @@ export const fanModules: Record<string, new (details: Record<string, any>, manag
     'LEH-S601S-WUS': VeSyncSuperior6000S,
     'LEH-S601S-WUSR': VeSyncSuperior6000S,
     
+    // LDH Series - Dehumidifiers
+    'LDH-H251S-WUS': VeSyncDehumidifier,
+
     // LV Series
     'LV-PUR131S': VeSyncAir131,
     'LV-RH131S': VeSyncAir131

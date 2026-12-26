@@ -9,6 +9,8 @@ export { VeSyncWallSwitch, VeSyncDimmerSwitch } from './lib/vesyncSwitchImpl';
 
 // Tower fan API
 export { VeSyncTowerFan } from './lib/fans/towerFan';
+export { VeSyncDehumidifier, DEHUMIDIFIER_MODES, DEHUMIDIFIER_HUMIDITY_RANGE } from './lib/fans/dehumidifier';
+export type { DehumidifierMode } from './lib/fans/dehumidifier';
 export type { TowerFanTemperatureDiagnostics } from './lib/fans/towerFan';
 
 // Export base device class
