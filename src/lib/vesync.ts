@@ -89,7 +89,7 @@ function objectFactory(details: Record<string, any>, manager: VeSync): [string, 
             'Dual': 'fans',
             'LUH': 'fans',
             'LEH': 'fans',
-            'LDH': 'fans',
+            'LDH-H251S': 'fans',
             'LV-PUR': 'fans',
             'LV-RH': 'fans',
             // Outlets

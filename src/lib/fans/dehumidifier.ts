@@ -60,6 +60,7 @@ export class VeSyncDehumidifier extends VeSyncAirBaseV2 {
         if (typeof toggle !== 'boolean') return false;
         if (!await this.request('setSwitch', { powerSwitch: Number(toggle), switchIdx: 0 })) return false;
         this.deviceStatus = toggle ? 'on' : 'off';
+        if (this.details.powerSwitch !== Number(toggle)) delete this.details.workState;
         this.details.powerSwitch = Number(toggle);
         return true;
     }
@@ -70,6 +71,7 @@ export class VeSyncDehumidifier extends VeSyncAirBaseV2 {
     async setMode(mode: string): Promise<boolean> {
         if (!DEHUMIDIFIER_MODES.includes(mode as DehumidifierMode)) return false;
         if (!await this.request('setWorkMode', { workMode: mode })) return false;
+        if (this.mode !== mode) delete this.details.workState;
         this.details.workMode = mode;
         return true;
     }
@@ -83,6 +85,7 @@ export class VeSyncDehumidifier extends VeSyncAirBaseV2 {
         if (!await this.request('setLevel', { levelIdx: 0, levelType: 'wind', manualSpeedLevel: speed })) return false;
         this.details.manualSpeedLevel = speed;
         this.details.fanSpeedLevel = speed;
+        delete this.details.workState;
         this.details.workMode = 'ventilation';
         return true;
     }
@@ -113,17 +116,19 @@ export class VeSyncDehumidifier extends VeSyncAirBaseV2 {
 
     override get mode(): string { return this.details.workMode ?? ''; }
     override get speed(): number { return this.details.fanSpeedLevel ?? 0; }
-    override get humidity(): number { return this.details.humidity ?? 0; }
-    get targetHumidity(): number { return this.details.targetHumidity ?? 0; }
+    // Preserve a real 0% reading. Missing telemetry must not trigger a filter alert or automation.
+    override get humidity(): number { return this.details.humidity ?? Number.NaN; }
+    get targetHumidity(): number { return this.details.targetHumidity ?? Number.NaN; }
     get humidityRange(): { min: number; max: number } { return { ...DEHUMIDIFIER_HUMIDITY_RANGE }; }
     override get childLock(): boolean { return this.details.childLockSwitch === 1; }
+    override get screenStatus(): 'on' | 'off' { return this.displayEnabled ? 'on' : 'off'; }
     get displayEnabled(): boolean { return this.details.screenSwitch === 1; }
-    override get filterLife(): number { return this.details.filterLifePercent ?? 0; }
+    override get filterLife(): number { return this.details.filterLifePercent ?? Number.NaN; }
 
     /** What the device is doing right now: `dehumidification`, `ventilation`, `onStandby`, ... */
     get workState(): string { return this.details.workState ?? ''; }
     /** True while the device is actively removing moisture. */
-    get isDehumidifying(): boolean { return this.deviceStatus === 'on' && this.workState === 'dehumidification'; }
+    get isDehumidifying(): boolean { return this.deviceStatus === 'on' && this.mode !== 'ventilation' && this.workState === 'dehumidification'; }
     get tankInPlace(): boolean { return this.details.tankInPlace === 1; }
     get errorCodes(): number[] { return Array.isArray(this.details.errorCodes) ? [...this.details.errorCodes] : []; }
 }

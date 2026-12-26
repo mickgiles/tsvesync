@@ -61,7 +61,17 @@ async function run(): Promise<void> {
     assert.equal(fanModules['LDH-H251S-WUS'], VeSyncDehumidifier);
     assert.equal(fanConfig['LDH-H251S-WUS'].module, 'VeSyncDehumidifier');
 
+    const manager: any = new VeSync('offline', 'offline');
+    manager.processDevices(['LDH-H251S-WUS', 'LDH-H251S-WEU', 'LDH-UNKNOWN'].map(deviceType => ({
+        deviceType, cid: deviceType, deviceName: deviceType, configModule: 'module'
+    })));
+    assert.deepEqual(manager.fans.map((fan: VeSyncDehumidifier) => fan.deviceType), ['LDH-H251S-WUS', 'LDH-H251S-WEU']);
+    for (const fan of manager.fans) assert.ok(fan instanceof VeSyncDehumidifier);
+
     const device = new TestDehumidifier();
+    assert.ok(Number.isNaN(device.filterLife));
+    assert.ok(Number.isNaN(device.humidity));
+    assert.ok(Number.isNaN(device.targetHumidity));
     assert.equal(device.getMaxFanSpeed(), 3);
     assert.deepEqual(device.getSupportedModes(), ['auto', 'ventilation']);
     assert.equal(device.hasFeature('target_humidity'), true);
@@ -115,11 +125,18 @@ async function run(): Promise<void> {
     assert.equal(device.requests.length, 0);
     assert.equal(device.targetHumidity, 45);
 
+    device.replies.getDeHumidifierStatus = { code: 0, result: { ...STATUS, workState: 'dehumidification', targetHumidity: 45 } };
+    assert.equal(await device.getDetails(), true);
+    assert.equal(device.isDehumidifying, true);
+    device.requests.length = 0;
+
     // Modes
     assert.equal(await device.setMode('ventilation'), true);
     assert.deepEqual(device.requests.pop(), { method: 'setWorkMode', payload: { workMode: 'ventilation' } });
     assert.equal(device.mode, 'ventilation');
+    assert.equal(device.isDehumidifying, false);
     assert.equal(await device.autoMode(), true);
+    assert.equal(device.isDehumidifying, false);
     assert.deepEqual(device.requests.pop(), { method: 'setWorkMode', payload: { workMode: 'auto' } });
     assert.equal(device.mode, 'auto');
     assert.equal(await device.setMode('manual'), false);
