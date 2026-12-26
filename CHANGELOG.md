@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+- **Vital Pet Pro Support**: Map `LAP-P501S-WUSR` and `LAP-P501S-AUSR` to `VeSyncAirBaseV2`. The model previously fell through to `VeSyncAirBypass` with an empty configuration, so a running purifier was reported as off with no mode or speed. It is now configured with fan levels 1-3 and the sleep and manual modes the device accepts, and unlisted `LAP-P501S` variants resolve to the same class.
+
+### Tests
+- **Vital Pet Pro Coverage**: New `test:vital-pet-pro` script, run in CI, checks registration, configuration, status parsing and request payloads.
+
 ## [1.9.0] - 2026-12-25
 
 ### Added

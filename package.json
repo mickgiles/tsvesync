@@ -15,7 +15,8 @@
     "test:token-refresh": "ts-node test/token-refresh-retry.test.ts",
     "test:tower-fan": "ts-node test/tower-fan-parity.test.ts",
     "test:eleva": "ts-node test/eleva-300x.test.ts",
-    "test:dehumidifier": "ts-node test/dehumidifier.test.ts"
+    "test:dehumidifier": "ts-node test/dehumidifier.test.ts",
+    "test:vital-pet-pro": "ts-node test/vital-pet-pro.test.ts"
   },
   "keywords": [
     "vesync",

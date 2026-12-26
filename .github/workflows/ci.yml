@@ -26,3 +26,4 @@ jobs:
       - run: npm run test:token-refresh
       - run: npm run test:eleva
       - run: npm run test:dehumidifier
+      - run: npm run test:vital-pet-pro
