@@ -5,13 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.9.0] - 2026-12-25
 
 ### Added
-- **Dehumidifier Support**: New `VeSyncDehumidifier` class for the Levoit `LDH-H251S-WUS`, covering power, target humidity (35-70%), auto and ventilation modes, fan levels 1-3, display and child lock. Status is read with `getDeHumidifierStatus` and exposes current humidity, work state, filter life, tank presence and error codes. Devices with the `LDH` prefix are now routed to the fans category during discovery.
+- **Levoit LDH-H251S-WUS** ([#13](https://github.com/mickgiles/tsvesync/pull/13)) joins the fans collection as `VeSyncDehumidifier`. Control power, target humidity (35–70%), Auto and Ventilation modes, fan speed (1–3), display and child lock. Setting the fan speed switches to Ventilation.
+- Read humidity, compressor activity, filter life, tank presence and device error codes. Missing humidity, target and filter readings return `NaN` so callers can distinguish them from zero.
 
 ### Tests
-- **Dehumidifier Coverage**: New `test:dehumidifier` script, run in CI, checks registration, status parsing, request payloads, input validation and device-level rejections.
+- Added `npm run test:dehumidifier` to CI for discovery, status parsing, request payloads, input validation and device-level errors.
 
 ## [1.8.1] - 2026-12-16
 
