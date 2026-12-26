@@ -66,6 +66,10 @@ export const fanModules: Record<string, new (details: Record<string, any>, manag
     'LAP-EL551S-WEU': VeSyncAirBaseV2,
     'LAP-EL551S-WUS': VeSyncAirBaseV2,
 
+    // Vital Pet Pro Series - Using VeSyncAirBaseV2
+    'LAP-P501S-WUSR': VeSyncAirBaseV2,
+    'LAP-P501S-AUSR': VeSyncAirBaseV2,
+
     // Eleva 300X Series - Using VeSyncAirBaseV2
     'LAP-C341S-WUS': VeSyncAirBaseV2,
     'LAP-C341S-WUSZ': VeSyncAirBaseV2,

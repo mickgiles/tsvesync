@@ -83,6 +83,8 @@ function objectFactory(details: Record<string, any>, manager: VeSync): [string, 
             'Core': 'fans',
             // More specific than 'LAP' so unlisted Eleva variants don't fall to the first LAP class
             'LAP-C341S': 'fans',
+            // Likewise for the Vital Pet Pro, which speaks the bypassV2 purifier API
+            'LAP-P501S': 'fans',
             'LAP': 'fans',
             'LTF': 'fans',
             'Classic': 'fans',

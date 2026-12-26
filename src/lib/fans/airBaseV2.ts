@@ -220,7 +220,7 @@ export class VeSyncAirBaseV2 extends VeSyncAirBypass {
      */
     private requiresPowerSwitchPayload(): boolean {
         const type = (this.deviceType || '').toUpperCase();
-        return type.startsWith('LAP-V') || type.startsWith('LAP-EL') || type.startsWith('LAP-C341S');
+        return type.startsWith('LAP-V') || type.startsWith('LAP-EL') || type.startsWith('LAP-C341S') || type.startsWith('LAP-P501S');
     }
 
     override shouldPollDetailsWhenOffline(): boolean {
