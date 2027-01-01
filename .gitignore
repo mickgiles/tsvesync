@@ -1,47 +1,15 @@
-# Dependencies
 node_modules/
-.npm
-.yarn
-
-# TypeScript
 dist/
-*.tsbuildinfo
-
-# IDE
-.idea/
-.vscode/
-*.swp
-*.swo
-.DS_Store
-
-# Logs
-logs
-*.log
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-
-# Environment variables
-.env
-.env.local
-.env.*.local
-
-# Test coverage
+.test-build/
 coverage/
-
-# Python virtual environment (since this is a port from Python)
+*.tsbuildinfo
+.DS_Store
+*.log
+.env
+.env.*
+.vesync_auth
 venv/
-venv/
-ENV/
-
-# Misc
-.cache/
-.temp/
-.tmp/
-*.bak
-*.backup
-*~ 
-docs/
-.pytest_cached/
-package-lock.json
-memory-bank
+.venv/
+__pycache__/
+.pytest_cache/
+.test-build-*/

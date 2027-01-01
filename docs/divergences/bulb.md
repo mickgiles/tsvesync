@@ -1,0 +1,87 @@
+# Bulbs
+
+Covers `VeSyncBulbESL100`, `VeSyncBulbESL100CW`, `VeSyncBulbESL100MC` and `VeSyncBulbValcenoA19MC` (XYD0001).
+Request shapes for valid commands match pyvesync.
+
+## Contract traces
+
+`test/contract/bulb.test.ts` finds the traces affected by the fixes below and corrects their expectations through
+the `correct` hook of the shared contract suite. Each one is replayed in full, so its unaffected steps are still
+checked. A trace is skipped only when a later step depends on state that has diverged and cannot be rewritten.
+
+| Trace | Fix involved |
+| ----- | ------------ |
+| `synthetic::ESL100MC::setHsv` | Color comparison |
+| `synthetic::ESL100MC::setRgb` | Color comparison, invalid RGB |
+| `synthetic::ESL100MC::setStatus` | Color comparison, invalid RGB |
+| `synthetic::ESL100MC::errors` | Power state from `action` |
+| `synthetic::ESL100::timer` | ESL100 timer reading |
+| `synthetic::XYD0001::errors` | Rejected toggle, hue rounding |
+| Every other XYD0001 trace that reads a hue | Hue rounding |
+
+## ESL100MC
+
+- **Colors are compared by value.** pyvesync's `Color` is a dataclass whose only field is an `InitVar`, so any two
+  colors compare equal. Once a color was known and the bulb was on, every `set_rgb`, `set_hsv` and `set_status`
+  color change returned `True` without sending anything. Here the red, green and blue values are compared.
+- **Redundant commands also require the same color mode.** pyvesync skips a brightness command when the value
+  matches `state.brightness`, even in color mode. Color commands always send brightness 100, so `set_white_mode()`
+  usually did nothing after a poll. In the same way, re-selecting the last color after switching to white was
+  skipped. A command now counts as redundant only when the bulb is already in the target mode.
+- **Invalid RGB returns `false`.** With an out-of-range channel, pyvesync sends a full-brightness white command,
+  returns `True` and leaves `state.color_mode` stale. pyvesync's own migration notes (`docs/pyvesync3.md`,
+  "Input Validation") say `set_rgb(300, 0, -50)` should return `False`, which is what happens here.
+- **Power state is read from `action`.** pyvesync requires `action` in the status response and never uses it, so
+  changes made elsewhere were not seen. `on` and `off` are now applied to `state.deviceStatus`. Other values are
+  ignored.
+
+## ESL100
+
+- **`getTimer` reads the first timer.** pyvesync checks whether the whole list is a timer item, which is never
+  true, so it never stores a timer. The first item is used, as on every other device. Because that code never
+  ran, the response shape is unconfirmed. Both v1 shapes are accepted: `counterTimer`, which pyvesync's code
+  expects, and `counterTime`, which the ESL100CW and ESWD16 use with the same add and delete requests.
+- **The redundant-brightness check uses the current level.** pyvesync compares the request with
+  `self.supports_brightness`, a boolean. Setting brightness to 1 while the bulb was on was therefore always
+  skipped. The request is now compared with `state.brightness`, as pyvesync 2 and the other bulbs do.
+- **Fractional brightness is truncated.** pyvesync raises `InvalidFieldValue`. Truncation matches the other bulbs.
+
+## XYD0001
+
+- **A rejected toggle keeps the prior power state.** pyvesync sets `state.device_status` to `off` whenever
+  `toggle_switch` fails, so a failed `turn_off` looked successful. This is left over from older code that marked
+  the bulb offline and off on any error.
+- **Hue is rounded to the nearest degree when read.** The bulb takes hue on a 0-10000 scale, and encoding
+  truncates: 200 is sent as 5555, which decodes to 199.98. pyvesync 2 kept that fractional value. pyvesync 3
+  still rounds it to two decimals and then lets `HSV` truncate it to 199, so 280 of the 361 hues read back one
+  degree low, including the 222 of pyvesync's own fixture. Rounding recovers every hue that was sent. Requests
+  are unchanged, and hues outside 0-360 are still rejected. Covered in `test/devices/bulb.test.ts`.
+- **Malformed status responses do not throw.** pyvesync lets `MissingField` and `InvalidFieldValue` escape. Here
+  the response is recorded as invalid, prior state is kept, and commands return `false`.
+- `_check_color_state` is not ported. pyvesync reaches it only with invalid HSV values, and both of its outcomes
+  make `set_status` return `False`.
+
+## General
+
+- A non-finite or non-numeric timer duration returns `false` without a request.
+- A non-numeric timer id or duration in a response is recorded as an invalid response. pyvesync raises `ValueError`.
+- Numeric strings are accepted for brightness and color temperature, as in pyvesync, but are stored as numbers.
+  Booleans are rejected.
+
+## Additions
+
+- `setLevel(brightness)` dims a bulb without changing its color mode. It defaults to `setBrightness`. On the
+  ESL100MC in color mode, where `setBrightness` forces white, it rescales the current color through its HSV value
+  and remembers the original color so repeated changes do not drift. The level in effect is then
+  `state.hsv.value`; `state.brightness` keeps pyvesync's meaning. The XYD0001 keeps the default because its
+  `brightness` command does not change mode and was documented upstream as also setting the color value.
+- `level` on `VeSyncBulb` reports the value `setLevel` controls: `state.hsv.value` on the ESL100MC in color
+  mode and `state.brightness` everywhere else. It is `null` when unknown.
+- `capabilities` reports `timer`, `brightness`, `colorTemp` and `color`.
+
+## Kept from pyvesync
+
+- `getTimer` stores the timer in `state.timer` and resolves `null`.
+- On the XYD0001, `setColorHue`, `setColorSaturation`, `setColorValue` and `setColorMode('color')` always return
+  `false`. pyvesync 3 deliberately requires all three HSV values. `state.colorMode` holds the raw value, which is
+  `hsv` on real bulbs although `state.colorModes` lists `color`.

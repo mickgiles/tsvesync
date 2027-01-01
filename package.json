@@ -1,22 +1,20 @@
 {
   "name": "tsvesync",
-  "version": "1.9.1",
+  "version": "2.0.0-beta.1",
   "description": "A TypeScript library for interacting with VeSync smart home devices",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "scripts": {
-    "build": "tsc",
-    "clean": "rm -rf dist",
-    "test:everest": "ts-node test/everest-air-parity.test.ts",
-    "test:child-lock": "ts-node test/child-lock-parity.test.ts",
+    "build": "rm -rf dist && tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.test.json --noEmit",
+    "lint": "eslint \"src/**/*.ts\" \"test/**/*.ts\"",
+    "test": "rm -rf .test-build && tsc -p tsconfig.test.json && TZ=UTC node --test \".test-build/test/**/*.test.js\"",
+    "test:one": "node tools/test-one.mjs",
     "prepare": "npm run build",
-    "version": "git add -A src",
-    "postversion": "git push && git push --tags",
-    "test:token-refresh": "ts-node test/token-refresh-retry.test.ts",
-    "test:tower-fan": "ts-node test/tower-fan-parity.test.ts",
-    "test:eleva": "ts-node test/eleva-300x.test.ts",
-    "test:dehumidifier": "ts-node test/dehumidifier.test.ts",
-    "test:vital-pet-pro": "ts-node test/vital-pet-pro.test.ts"
+    "prepublishOnly": "npm run lint && npm test",
+    "sync:pyvesync": "bash tools/pyvesync/sync.sh",
+    "docs:devices": "node tools/gen-docs.mjs",
+    "login": "node dist/cli.js"
   },
   "keywords": [
     "vesync",
@@ -39,27 +37,35 @@
   },
   "homepage": "https://github.com/mickgiles/tsvesync#readme",
   "engines": {
-    "node": "^18.20.4 || ^20.15.1 || ^22 || ^24 || ^26"
-  },
-  "dependencies": {
-    "axios": "^1.7.9",
-    "js-yaml": "^4.1.0"
+    "node": "^22.12.0 || ^24 || ^26"
   },
   "devDependencies": {
-    "@types/inquirer": "^9.0.7",
-    "@types/js-yaml": "^4.0.9",
-    "@types/node": "^22.10.2",
-    "dotenv": "^16.4.7",
-    "inquirer": "^12.4.2",
-    "ts-node": "^10.9.2",
-    "typescript": "^5.7.2"
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^22.20.8",
+    "eslint": "^10.17.0",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.79.0"
   },
   "files": [
     "dist/**/*",
-    "src/**/*",
-    "api/**/*",
-    "!**/*.bak",
-    "!**/*.orig",
-    "!**/*.rej"
-  ]
+    "!dist/**/*.map",
+    "README.md",
+    "CHANGELOG.md",
+    "docs/**/*.md",
+    "LICENSE"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json",
+    "./cli": {
+      "types": "./dist/cli.d.ts",
+      "default": "./dist/cli.js"
+    }
+  },
+  "bin": {
+    "tsvesync": "dist/cli.js"
+  }
 }

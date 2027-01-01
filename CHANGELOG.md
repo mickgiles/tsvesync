@@ -5,6 +5,60 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.0-beta.1] - 2027-01-01
+
+tsvesync has been rewritten as a port of [pyvesync](https://github.com/webdjoe/pyvesync) 3.7.0. The public API changed throughout. See the [migration guide](docs/MIGRATION.md).
+
+### Added
+- **New Devices**: The Levoit Aura thermostat, Cosori air fryers (CS137/CS158, CS358, TurboBlaze, Dual Blaze, CAF-TF101S/TF102S and Turbo Tower Pro), the LPF-R432S pedestal fan, Sprout Air, Vital Pet and Eleva 500X purifiers, the Sprout and LV600S (LUH-A603S) humidifiers, and WHOG, BSDOG and other smart plugs.
+- **Two-Factor Authentication**: Complete login with an email, authenticator or backup code, and mark the client as trusted with `setDeviceTrust()`.
+- **Sessions**: `connect()` restores a saved session or logs in. `FileSessionStore` keeps the session in a private file and remembers the terminal ID.
+- **Command Line**: `tsvesync login` signs in interactively, including two-factor authentication, and saves a session. `tsvesync devices` prints redacted device details.
+- **Capabilities**: `device.capabilities` and `device.supports()` report the controls and sensors each model really has.
+- **Status Lag**: `device.statusLagSeconds` tells how long VeSync can report old status after a command, which is about three minutes on humidifiers and most purifiers.
+- **Rate Limiting**: Optional request spacing, concurrency limit, backoff after rate-limit responses and a daily quota for background polling. `stats` reports usage.
+- **Typed Errors**: `VeSyncError` subclasses for login, token, rate-limit, server and response failures. `device.lastResponse` describes the outcome of the last device request.
+- **More Controls**: Countdown timers on outlets, switches and bulbs, `refreshTimer()` to read them on any device, night light and filter reset on purifiers, warm mist and RGB night lights on humidifiers, buzzer and self-cleaning on Vital Pet, and Health Protect and quiet period settings on Eleva.
+- **Unit Helpers**: `temperatureCelsius` readings, Celsius thermostat setters, and `setLevel()` to dim a bulb without leaving color mode.
+- **Client Features**: `checkFirmware()`, `unsupportedDevices`, `updateAllDevices()`, `pollFilter`, configurable `timeoutMs`, `clientName` and `transport`, and `close()`.
+- **pyvesync Sync**: `npm run sync:pyvesync` regenerates the device map, error codes, enums and test fixtures from a pinned pyvesync release. A weekly workflow opens an issue when upstream changes.
+
+### Changed
+- **Breaking Change**: `VeSync` takes a single options object. `customLogger` is now `logger`, `onTokenChange` is `onSessionChange`, and `excludeConfig` is replaced by `pollFilter`.
+- **Breaking Change**: Device readings live on `device.state`, and unknown values are usually `null`. Method names follow pyvesync, for example `setFanSpeed()` and `toggleChildLock()`.
+- **Breaking Change**: `manager.devices` is a `DeviceContainer` with typed collections such as `devices.airPurifiers`. `VeSyncFan` is split into purifier, humidifier, dehumidifier and fan classes.
+- **Breaking Change**: Failed logins, failed discovery and transport errors reject with an error. Invalid input and refused commands resolve `false`.
+- **Breaking Change**: `setTimer()` takes seconds instead of hours.
+- **Breaking Change**: Requires Node.js 22.12 or later. Only the package root and `tsvesync/cli` can be imported.
+- Requests and response parsing follow pyvesync for the models it supports. Intentional differences are documented in [docs/divergences](docs/divergences/README.md).
+- Discovery keeps existing device instances across refreshes. Devices are polled concurrently, including those listed as offline.
+- Automatic re-login is shared between concurrent requests, limited to three attempts per five minutes, and stops when credentials are rejected or two-factor authentication is needed.
+- 1.x sessions can still be loaded. `connect()` reuses a stored session only if it names the configured account.
+- Logging is silent by default, configured per client, and redacts secrets and identifiers.
+- The library has no runtime dependencies and uses the built-in `fetch`.
+
+### Fixed
+- Device errors nested inside a successful response are treated as failures.
+- Accepted commands update local state on most devices, including power on Core purifiers.
+- Outlets, wall switches, the ESL100 and the LV-PUR131S use the endpoints pyvesync uses. ESW10-USA and LV-RH131S have their own drivers.
+- Humidifier modes, mist levels and target ranges are specific to each model, and the OasisMist 1000S receives the commands it expects.
+- Cancelling a timer on Core and Vital purifiers and on humidifiers uses `delTimer` or `delTimerV2` with the timer ID.
+- XYD0001 hue and saturation are converted between the standard ranges and the device's 0–10000 scale.
+- `macId` is read from the correct API field.
+
+### Removed
+- **Breaking Change**: The legacy login fallback, login retry loop, `region` option and cross-region retry during discovery.
+- `Helpers`, `setApiBaseUrl`, error code helpers, `decodeJwtTimestamps`, `updateInterval` and other 1.x-only members.
+- The broad prefix fallback that assigned unknown models to an unrelated driver.
+- Child lock and timer control on the LV-PUR131S, timer control on the LV-RH131S, and energy monitoring on the ESW10-USA, which pyvesync does not support.
+- The YAML API specs, the interactive `scripts/cli.ts` tool and the `axios` and `js-yaml` dependencies.
+
+### Tests
+- `npm test` runs an offline `node:test` suite. Contract tests replay behavior recorded from pyvesync, and robustness tests exercise every model with malformed responses and invalid input.
+
+### Documentation
+- Rewrote the README and added a [migration guide](docs/MIGRATION.md), a [contributing guide](docs/CONTRIBUTING.md) and a generated [device list](docs/devices.md).
+
 ## [1.9.1] - 2026-12-25
 
 ### Fixed

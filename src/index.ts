@@ -1,33 +1,47 @@
-// Export main VeSync manager class
-export { VeSync } from './lib/vesync';
+export { VeSync, FileSessionStore } from './core/manager';
+export * from './core/types';
+export * from './core/errors';
+export * from './core/const';
+export * from './core/colors';
+export { Timer, type TimerOptions } from './core/timer';
+export { type Logger, consoleLogger, silentLogger, redactData } from './core/logger';
+export { DeviceContainer, type AnyDevice } from './core/container';
+export { VeSyncBaseDevice, VeSyncBaseToggleDevice, DeviceState, type DeviceDetails, type DeviceManager } from './core/base';
+export { DEVICE_MAP, getDeviceConfig, getDeviceConfigOfType } from './core/deviceMap';
+export type * from './core/deviceMap';
+export { PYVESYNC_VERSION } from './generated/deviceMap';
+export { kelvinToPercent, percentToKelvin } from './core/util';
+export { createDevice } from './devices';
+export * from './devices/purifier/base';
+export * from './devices/humidifier/base';
+export * from './devices/fan/base';
+export * from './devices/bulb/base';
+export * from './devices/outlet/base';
+export * from './devices/switch/base';
+export * from './devices/thermostat/base';
+export * from './devices/fryer/base';
+export { VeSyncDehumidifier, VeSyncDehumidifierH251S, DehumidifierState } from './devices/dehumidifier';
 
-// Export device classes
-export { VeSyncAirBypass } from './lib/vesyncFanImpl';
-export { VeSyncOutlet7A, VeSyncOutlet10A, VeSyncOutlet15A, VeSyncOutdoorPlug } from './lib/vesyncOutletImpl';
-export { VeSyncBulb } from './lib/vesyncBulb';
-export { VeSyncWallSwitch, VeSyncDimmerSwitch } from './lib/vesyncSwitchImpl';
-
-export { VeSyncAirVitalPetPro } from './lib/fans/vitalPetPro';
-
-// Tower fan API
-export { VeSyncTowerFan } from './lib/fans/towerFan';
-export { VeSyncDehumidifier, DEHUMIDIFIER_MODES, DEHUMIDIFIER_HUMIDITY_RANGE } from './lib/fans/dehumidifier';
-export type { DehumidifierMode } from './lib/fans/dehumidifier';
-export type { TowerFanTemperatureDiagnostics } from './lib/fans/towerFan';
-
-// Export base device class
-export { VeSyncBaseDevice } from './lib/vesyncBaseDevice';
-
-// Export helper functions
-export { Helpers, setApiBaseUrl } from './lib/helpers';
-
-// Export constants
-export {
-    CREDENTIAL_ERROR_CODES,
-    CROSS_REGION_ERROR_CODES,
-    isCredentialError,
-    isCrossRegionError
-} from './lib/constants'; 
-
-// Export session types and utilities
-export { Session, SessionStore, decodeJwtTimestamps } from './lib/session';
+// Concrete drivers
+export { VeSyncBulbESL100MC } from './devices/bulb/esl100mc';
+export { VeSyncBulbESL100, VeSyncBulbESL100CW } from './devices/bulb/v1';
+export { VeSyncBulbValcenoA19MC } from './devices/bulb/valceno';
+export { VeSyncTowerFan, VeSyncPedestalFan } from './devices/fan/drivers';
+export { VeSyncDualAirFryer } from './devices/fryer/dual';
+export { VeSyncAirFryer158 } from './devices/fryer/fryer158';
+export { VeSyncTurboBlazeFryer, VeSyncDualBlazeFryer, VeSyncDualBlazeFryerEU, VeSyncAirFryer358 } from './devices/fryer/turboblaze';
+export { VeSyncHumid200300S, VeSyncHumid200S, VeSyncHumid1000S } from './devices/humidifier/drivers-classic';
+export { VeSyncLV600S } from './devices/humidifier/modern-lv600s';
+export { VeSyncSproutHumid } from './devices/humidifier/modern-sprout';
+export { VeSyncSuperior6000S } from './devices/humidifier/modern-superior6000s';
+export { VeSyncOutlet7A, VeSyncOutlet10A, VeSyncOutlet15A, VeSyncOutdoorPlug } from './devices/outlet/classic';
+export { VeSyncOutletWHOGPlug, VeSyncBSDOGPlug, VeSyncESW10USA } from './devices/outlet/modern';
+export { VeSyncAir131, VeSyncAirRH131 } from './devices/purifier/core-131';
+export { VeSyncAirSprout } from './devices/purifier/core-sprout';
+export { VeSyncAirEleva, VeSyncAirEleva500 } from './devices/purifier/ext-eleva';
+export { VeSyncAirTimerV2 } from './devices/purifier/ext-timer';
+export { VeSyncAirVitalPet, VeSyncAirVitalPetPro } from './devices/purifier/ext-vital-pet';
+export { VeSyncAirBypass, VeSyncAirBaseV2 } from './devices/purifier/v2';
+export { VeSyncWallSwitch, VeSyncDimmerSwitch } from './devices/switch/drivers';
+export { VeSyncAuraThermostat } from './devices/thermostat/aura';
+export type { ValcenoStatusOptions } from './devices/bulb/valceno';

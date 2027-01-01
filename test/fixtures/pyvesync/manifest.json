@@ -1,0 +1,38 @@
+{
+  "pyvesyncVersion": "3.7.0",
+  "commit": "89707a33e4fd8c749ec700eed5532d6c1bb0b5aa",
+  "families": {
+    "purifier": {
+      "traces": 580,
+      "steps": 1966
+    },
+    "humidifier": {
+      "traces": 402,
+      "steps": 1455
+    },
+    "fan": {
+      "traces": 43,
+      "steps": 181
+    },
+    "bulb": {
+      "traces": 70,
+      "steps": 260
+    },
+    "outlet": {
+      "traces": 171,
+      "steps": 493
+    },
+    "switch": {
+      "traces": 43,
+      "steps": 177
+    },
+    "thermostat": {
+      "traces": 15,
+      "steps": 88
+    },
+    "fryer": {
+      "traces": 545,
+      "steps": 1280
+    }
+  }
+}

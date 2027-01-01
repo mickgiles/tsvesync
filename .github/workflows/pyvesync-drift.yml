@@ -1,0 +1,108 @@
+name: pyvesync drift
+
+on:
+  schedule:
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'pyvesync tag or ref to compare against (default: latest release)'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: pyvesync-drift
+  cancel-in-progress: false
+
+jobs:
+  drift:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TZ: UTC
+      UPSTREAM: webdjoe/pyvesync
+      MARKER: '<!-- pyvesync-drift -->'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+
+      - name: Find latest pyvesync release
+        id: release
+        env:
+          INPUT_REF: ${{ inputs.ref }}
+        run: |
+          ref="$INPUT_REF"
+          if [ -z "$ref" ]; then
+            ref="$(gh api "repos/$UPSTREAM/releases/latest" --jq .tag_name)"
+          fi
+          if ! [[ "$ref" =~ ^[A-Za-z0-9._/-]+$ ]]; then
+            echo "Unexpected ref: $ref" >&2
+            exit 1
+          fi
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+          echo "Pinned: $(cat tools/pyvesync/PIN), checking: $ref"
+
+      - name: Regenerate
+        id: sync
+        continue-on-error: true
+        env:
+          REF: ${{ steps.release.outputs.ref }}
+        run: |
+          set -o pipefail
+          PYTHON="$(command -v python)" bash tools/pyvesync/sync.sh "$REF" 2>&1 | tee "$RUNNER_TEMP/sync.log"
+
+      - name: Summarize
+        id: summary
+        env:
+          REF: ${{ steps.release.outputs.ref }}
+          OUTCOME: ${{ steps.sync.outcome }}
+        run: |
+          body="$RUNNER_TEMP/body.md"
+          if [ "$OUTCOME" = success ]; then
+            python tools/pyvesync/drift_summary.py . "$REF" "$RUNNER_TEMP/sync.log" > "$body"
+          else
+            python tools/pyvesync/drift_summary.py . "$REF" "$RUNNER_TEMP/sync.log" --failed > "$body"
+          fi
+          if [ -s "$body" ]; then
+            echo "drift=true" >> "$GITHUB_OUTPUT"
+            cat "$body" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "drift=false" >> "$GITHUB_OUTPUT"
+            echo "No drift against pyvesync $REF." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Open or update issue
+        if: steps.summary.outputs.drift == 'true'
+        env:
+          REF: ${{ steps.release.outputs.ref }}
+        run: |
+          title="pyvesync drift: $REF"
+          body="$RUNNER_TEMP/body.md"
+          sum="$( { git status --porcelain -- src/generated test/fixtures/pyvesync test/fixtures/shared; git diff -- src/generated test/fixtures/pyvesync test/fixtures/shared; } | sha256sum | cut -c1-16)"
+          digest="<!-- digest:$REF:$sum -->"
+          { echo "$MARKER"; echo "$digest"; cat "$body"; echo; echo "Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"; } > "$RUNNER_TEMP/issue.md"
+
+          number="$(gh issue list -R "$GITHUB_REPOSITORY" --state open --limit 100 --search 'in:title "pyvesync drift"' \
+            --json number,body --jq "[.[] | select(.body | contains(\"$MARKER\"))][0].number // empty")"
+          if [ -z "$number" ]; then
+            gh issue create -R "$GITHUB_REPOSITORY" --title "$title" --body-file "$RUNNER_TEMP/issue.md"
+          elif [[ "$(gh issue view "$number" -R "$GITHUB_REPOSITORY" --json body --jq .body)" == *"$digest"* ]]; then
+            echo "Issue #$number is already up to date."
+          else
+            gh issue edit "$number" -R "$GITHUB_REPOSITORY" --title "$title" --body-file "$RUNNER_TEMP/issue.md"
+            gh issue comment "$number" -R "$GITHUB_REPOSITORY" --body "Updated for pyvesync $REF."
+          fi
+
+      - name: Fail if regeneration failed
+        if: steps.sync.outcome != 'success'
+        run: exit 1

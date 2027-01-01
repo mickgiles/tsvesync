@@ -2,7 +2,7 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, beta]
 permissions:
   contents: read
 jobs:
@@ -12,18 +12,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        node-version: [18.20.4, 20.15.1, 22, 24, 26]
+        node-version: [22, 24, 26]
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v6
         with:
           node-version: ${{ matrix.node-version }}
-      - run: npm install
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run lint
       - run: npm run build
-      - run: npm run test:tower-fan
-      - run: npm run test:child-lock
-      - run: npm run test:everest
-      - run: npm run test:token-refresh
-      - run: npm run test:eleva
-      - run: npm run test:dehumidifier
-      - run: npm run test:vital-pet-pro
+      - run: npm test
+      - run: npm run docs:devices -- --check
