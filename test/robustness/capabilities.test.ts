@@ -142,8 +142,9 @@ const EXCEPTIONS: Record<string, string> = {
   'VeSyncAirBypass resetFilter': `${UNGATED} (docs/divergences/purifier-core.md)`,
   'VeSyncAirBaseV2 resetFilter': UNGATED,
   'VeSyncAirSprout resetFilter': UNGATED,
-  'VeSyncAirBaseV2 lightDetection': UNGATED,
   'VeSyncAirSprout lightDetection': UNGATED,
+  'LUH-A602S-WUS autoStop': 'the LUH-A602S always stops at its target and has no such setting (docs/divergences/humidifier-classic.md)',
+  'VeSyncTowerFan timer': 'real tower fans reject the timer requests pyvesync sends (docs/divergences/fan.md)',
 };
 const exceptionKey = (m: Model, cap: string): string | undefined =>
   [`${m.model} ${cap}`, `${m.className} ${cap}`].find((k) => k in EXCEPTIONS);

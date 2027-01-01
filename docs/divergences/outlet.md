@@ -50,6 +50,15 @@ no request and keeps that timer until it expires. Timers set elsewhere, such as 
 
 ## Other differences
 
+- **A single v1 timer object is read.** `VeSyncOutlet15A` and `VeSyncOutdoorPlug` treat a single object in
+  `timers` as a one-item list. pyvesync's response model allows a single `counterTimer` object, but its readers
+  accept only lists and drop the known timer. The ESL100 uses the same endpoint and answers with one object, or
+  `null` when idle (`pyvesync.log` in upstream commit `a81423a`). The ESO15-TB also answers `null` when idle
+  (`test/fixtures/live/account.json`). No populated response from these outlets is known, so this is a
+  safeguard. No contract trace is affected. Covered in `test/devices/outlet.test.ts`.
+- **ESW10 failed status reads are logged at debug level.** pyvesync logs a warning, which repeats on every poll
+  while the plug is offline. The WHOG and thing-model plugs already log the same message at debug level in
+  pyvesync, and other error codes still produce a warning from the shared response handling.
 - **Malformed responses.** Where pyvesync lets a parse error escape, the error is recorded in `lastResponse` as a
   bad response and prior state is kept. This covers energy history, 7A, 15A and outdoor details, unknown status
   values on the 10A, and non-numeric timer ids or durations. `updateEnergy()` goes on to the next period.

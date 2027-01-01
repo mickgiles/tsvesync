@@ -865,6 +865,73 @@ describe('VeSyncAirFryer158', () => {
     assert.deepEqual([cmd158(m).cookMode.mode, cmd158(m).cookMode.recipeId, cmd158(m).cookMode.tempUnit], ['poultry', 3, 'celsius']);
   });
 
+  describe('EU config module', () => {
+    const eu = () => make(N, { deviceType: 'CS158-AF', configModule: 'WiFi_AirFryer_CS158-AF_EU', deviceRegion: 'EU' });
+    const sentUnit = (m: MockManager) => [sentTemp(m), sent(m).tempUnit];
+
+    it('starts in Celsius and stays there after an idle status', async () => {
+      const ctx = eu();
+      const { f, s } = ctx;
+      assert.deepEqual([f.tempUnit, s.tempUnit], ['c', 'c']);
+      // An idle CS158 reports no unit (pyvesync #55).
+      for (const status of ['standby', 'pullOut']) {
+        assert.equal(await poll(ctx, st158(status)), true);
+        assert.equal(f.tempUnit, 'c');
+      }
+      assert.deepEqual([f.minTemp, f.maxTemp, f.temperatureStep], [75, 205, 5]);
+      assert.deepEqual(f.tempLimits(), { minTemp: 75, maxTemp: 205, step: 5 });
+      const r = f.getModeRecipe()!;
+      assert.deepEqual([r.targetTemp, r.tempUnit, r.cookTime], [175, 'c', 900]);
+    });
+
+    it('sends Celsius from an idle fryer', async () => {
+      const ctx = eu();
+      const { m, f, s } = ctx;
+      await poll(ctx, st158('standby'));
+      await rejects(ctx, () => f.setMode(900, 70));
+      await rejects(ctx, () => f.setMode(900, 350));
+
+      assert.equal(await f.setMode(900, 150), true);
+      assert.deepEqual(sentUnit(m), [150, 'celsius']);
+      assert.equal(s.cookSetTemp, 150);
+      assert.equal(await f.setMode(900, 190, { tempUnit: 'c' }), true);
+      assert.deepEqual(sentUnit(m), [190, 'celsius']);
+      assert.equal(await f.setMode(900, 392, { tempUnit: 'f' }), true);
+      assert.deepEqual(sentUnit(m), [200, 'celsius']);
+      assert.equal(await f.setModeFromRecipe(f.getModeRecipe()!), true);
+      assert.deepEqual(sentUnit(m), [175, 'celsius']);
+      // The library's own preset is in Fahrenheit and is converted.
+      assert.equal(await f.setModeFromRecipe(f.defaultPreset), true);
+      assert.deepEqual(sentUnit(m), [175, 'celsius']);
+      assert.equal(await f.setMode(900, 180, { preheatTime: 300 }), true);
+      assert.deepEqual([cmd158(m).preheat.targetTemp, cmd158(m).preheat.tempUnit], [180, 'celsius']);
+      await poll(ctx, st158('preheatEnd', { preheatSetTime: 5, preheatLastTime: 0, targetTemp: 180, mode: 'custom' }));
+      assert.equal(await f.cookFromPreheat(), true);
+      assert.equal(cmd158(m).cookMode.tempUnit, 'celsius');
+    });
+
+    it('follows the unit a later status reports', async () => {
+      const ctx = eu();
+      const { m, f } = ctx;
+      await poll(ctx, cook158({ curentTemp: 32, cookSetTemp: 175, tempUnit: 'celsius' }));
+      assert.equal(f.tempUnit, 'c');
+      await poll(ctx, cook158());
+      assert.equal(f.tempUnit, 'f');
+      await poll(ctx, st158('standby'));
+      assert.equal(f.tempUnit, 'f');
+      assert.equal(await f.setMode(900, 350), true);
+      assert.deepEqual(sentUnit(m), [350, 'fahrenheit']);
+    });
+
+    it('leaves the US config modules in Fahrenheit', async () => {
+      for (const configModule of Object.keys(AIRFRYER_PID_MAP).filter((k) => k.endsWith('_US'))) {
+        const ctx = make(N, { configModule });
+        await poll(ctx, st158('standby'));
+        assert.equal(ctx.f.tempUnit, 'f', configModule);
+      }
+    });
+  });
+
   it('rejects sub-minute preheat', async () => {
     const ctx = make(N);
     await rejects(ctx, () => ctx.f.setMode(600, 350, { preheatTime: 59 }));

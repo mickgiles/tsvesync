@@ -117,6 +117,16 @@ describe('purifier-ext registration and capabilities', () => {
   it('reports the status lag', () => {
     for (const type of ALL) assert.equal(m.device<VeSyncAirTimerV2>(type).statusLagSeconds, 200, type);
   });
+
+  it('reports the chosen fan level separately from the running one', async () => {
+    for (const type of ALL) {
+      const dev = await ready(type, { workMode: 'sleep', manualSpeedLevel: 3, fanSpeedLevel: 1 });
+      assert.equal(dev.reportsFanSetLevel, true, type);
+      assert.deepEqual([dev.state.fanLevel, dev.state.fanSetLevel], [1, 3], type);
+      await poll(dev, { ...STATUS[type], powerSwitch: 0, manualSpeedLevel: 2, fanSpeedLevel: 255 });
+      assert.deepEqual([dev.state.fanLevel, dev.state.fanSetLevel], [0, 2], type);
+    }
+  });
 });
 
 describe('VeSyncAirTimerV2', () => {

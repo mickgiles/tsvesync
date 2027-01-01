@@ -6,6 +6,19 @@ the temperature and time checks match pyvesync for every well-typed input.
 
 ## Differences from pyvesync
 
+- **Celsius on the EU CS158.** pyvesync has one device map entry for the US and EU CS137/CS158, with Fahrenheit
+  as the starting unit, and takes the real unit from each status read. An idle CS158 reports only
+  `{"cookStatus": "standby"}` (pyvesync #55 and its `call_json_fryers.py` fixture), so the unit stays Fahrenheit
+  until a status read during a cook. Until then most Celsius temperatures are refused and the rest are sent as
+  Fahrenheit. Here a fryer with config module `WiFi_AirFryer_CS158-AF_EU` starts in Celsius. In the app capture
+  of that module in pyvesync #55, the status and the start request use `"tempUnit": "celsius"` with 175, and
+  `configurationsV2` reports `workTempUnit: "c"`. Another owner in the same issue preheated a CS158-AF to 75 °C,
+  and pyvesync PR #490 shows a Celsius status without naming the module. pyvesync already gives the EU
+  CAF-P583S its own Celsius entry. A unit reported by a later status read still takes over, and callers can
+  assign `tempUnit` if their fryer uses the other unit. The US modules `WiFi_SKA_AirFryer137_US` and
+  `WiFi_SKA_AirFryer158_US` keep Fahrenheit (pyvesync PR #628 shows Fahrenheit on the first). The other fryers
+  report their unit in standby too. No contract trace uses the EU module. The `EU config module` tests in
+  `test/devices/fryer.test.ts` cover this.
 - **CS158 offline status.** When a status read returns an offline code with `result: null`, pyvesync records the
   error but leaves the fryer online. Here `state.connectionStatus` becomes `offline`, as it does for the same code
   on every other path. `test/contract/fryer.test.ts` corrects that expectation in `synthetic::CS158-AF::errors`.

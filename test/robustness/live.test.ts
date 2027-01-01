@@ -95,17 +95,17 @@ const EXPECTED: Record<string, { type: string; driver: string; state: Json }> = 
   'cid-8': {
     type: 'Core300S', driver: 'VeSyncAirBypass',
     state: {
-      deviceStatus: 'on', mode: 'auto', fanLevel: 2, filterLife: 48, pm25: 1, airQualityLevel: 1, airQualityString: 'excellent',
+      deviceStatus: 'on', mode: 'auto', fanLevel: 2, fanSetLevel: 2, filterLife: 48, pm25: 1, airQualityLevel: 1, airQualityString: 'excellent',
       childLock: false, displayStatus: 'on', displaySetStatus: 'on', displayForever: true, autoPreferenceType: 'default',
     },
   },
   'cid-12': {
     type: 'Core200S', driver: 'VeSyncAirBypass',
-    state: { deviceStatus: 'off', mode: 'sleep', fanLevel: 1, filterLife: 82, childLock: false, displayStatus: 'on', displaySetStatus: 'off', nightlightStatus: 'off', pm25: null },
+    state: { deviceStatus: 'off', mode: 'sleep', fanLevel: 1, fanSetLevel: 1, filterLife: 82, childLock: false, displayStatus: 'on', displaySetStatus: 'off', nightlightStatus: 'off', pm25: null },
   },
   'cid-16': {
     type: 'Core200S', driver: 'VeSyncAirBypass',
-    state: { deviceStatus: 'on', mode: 'manual', fanLevel: 1, filterLife: 70, childLock: false, displaySetStatus: 'on', nightlightStatus: 'off' },
+    state: { deviceStatus: 'on', mode: 'manual', fanLevel: 1, fanSetLevel: 1, filterLife: 70, childLock: false, displaySetStatus: 'on', nightlightStatus: 'off' },
   },
   'cid-20_1': { type: 'ESO15-TB', driver: 'VeSyncOutdoorPlug', state: { deviceStatus: 'off', power: 0, voltage: 0, energy: 0.1406, activeTime: 1143 } },
   'cid-20_2': { type: 'ESO15-TB', driver: 'VeSyncOutdoorPlug', state: { deviceStatus: 'off', power: 0, voltage: 0, energy: 0.1406, activeTime: 1143 } },

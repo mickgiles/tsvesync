@@ -33,7 +33,8 @@ export class VeSyncAirBypass extends VeSyncPurifier {
     s.filterLife = result.filter_life || 0;
     s.mode = result.mode;
     s.fanLevel = result.level || 0;
-    s.fanSetLevel = result.levelNew || 0;
+    // pyvesync reads `levelNew`, which Core purifiers do not report.
+    s.fanSetLevel = result.levelNew || s.fanLevel;
     s.displayStatus = result.display ? DeviceStatus.ON : DeviceStatus.OFF;
     s.childLock = result.child_lock || false;
     const config = result.configuration;
@@ -185,6 +186,10 @@ export class VeSyncAirBypass extends VeSyncPurifier {
  * that use camelCase payloads.
  */
 export class VeSyncAirBaseV2 extends VeSyncAirBypass {
+  override get reportsFanSetLevel(): boolean {
+    return true;
+  }
+
   /** Apply a parsed `getPurifierStatus` result. Keys are the wire names. */
   protected setState(details: Json): void {
     const s = this.state;

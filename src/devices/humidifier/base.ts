@@ -1,7 +1,9 @@
 import { DeviceState, VeSyncBaseToggleDevice, type DeviceDetails, type DeviceManager } from '../../core/base';
 import type { HumidifierMap } from '../../core/deviceMap';
 import { CLOUD_STATUS_LAG_SECONDS, DeviceStatus, DryingModes, HumidifierFeatures, HumidifierModes, TemperatureUnits, toCelsius } from '../../core/const';
-import { RGB_MIN_BRIGHTNESS, mistAdjustableInTargetModeOf, modeAfterMistLevel, rawMistLevel, targetModesOf } from './model-behavior';
+import { type AutoStopBand, RGB_MIN_BRIGHTNESS, autoStopBandOf, mistAdjustableInTargetModeOf, modeAfterMistLevel, rawMistLevel, targetModesOf } from './model-behavior';
+
+export type { AutoStopBand } from './model-behavior';
 
 /** Breathing lamp settings of the Sprout humidifier. */
 export interface BreathingLampState {
@@ -39,6 +41,7 @@ export class HumidifierState extends DeviceState {
   mistVirtualLevel: number | null = null;
   /** Key from the device's `mistModes`; null before the first update or for an unknown mode. */
   mode: string | null = null;
+  /** 0-100. The OasisMist 1000S and Sprout keep the last level while the light is off; see `nightlightStatus`. */
   nightlightBrightness: number | null = null;
   nightlightStatus: string | null = null;
   rgbNightlightStatus: string | null = null;
@@ -102,6 +105,13 @@ export abstract class VeSyncHumidifier extends VeSyncBaseToggleDevice<Humidifier
    * This holds for the LV600S. On other models the unit picks the level there, refuses a change or leaves the mode.
    */
   readonly mistAdjustableInTargetMode: boolean;
+  /**
+   * Offsets from the target, in percentage points, at which the unit stops and resumes misting in `targetModes`.
+   * `{ stop: 5, resume: -5 }` on the Classic 300S and Dual 200S, `{ stop: 0, resume: -5 }` on the LV600S and
+   * `{ stop: 0, resume: 0 }` elsewhere. Informational: `state.autoStopTargetReached` is what the unit reports.
+   * Where `capabilities.autoStop` is true, the unit stops only while `state.automaticStop` is on.
+   */
+  readonly autoStopBand: AutoStopBand;
   /** API mode value -> library mode key. */
   protected readonly _reverseMistModes: Record<string, string> = Object.create(null);
 
@@ -114,6 +124,7 @@ export abstract class VeSyncHumidifier extends VeSyncBaseToggleDevice<Humidifier
     this.targetMinmax = config.targetMinmax;
     this.targetModes = targetModesOf(config);
     this.mistAdjustableInTargetMode = mistAdjustableInTargetModeOf(config);
+    this.autoStopBand = autoStopBandOf(config);
     this.state = new HumidifierState(details);
   }
 
@@ -123,6 +134,7 @@ export abstract class VeSyncHumidifier extends VeSyncBaseToggleDevice<Humidifier
   /**
    * `nightlight` and `nightlightBrightness` cover `toggleNightlight()` and `setNightlightBrightness()`.
    * Models with an RGB night light report `rgbNightlight` and are driven with `setRgbNightlight()`.
+   * `autoStop` covers `toggleAutomaticStop()`. It is false on the LV600S, which always stops at its target.
    */
   override get capabilities(): Readonly<Record<string, boolean>> {
     return {
@@ -156,6 +168,10 @@ export abstract class VeSyncHumidifier extends VeSyncBaseToggleDevice<Humidifier
     this.state.mode = modeAfterMistLevel(this.config, this.state.mode);
   }
 
+  /**
+   * Choose whether the unit stops misting at its target. Check `supports('autoStop')` first: the LV600S has no
+   * such setting, although the LUH-A602S driver still sends the request as pyvesync does.
+   */
   async toggleAutomaticStop(_toggle?: boolean | null): Promise<boolean> { return this.unsupported('toggleAutomaticStop'); }
   async toggleDisplay(_toggle: boolean): Promise<boolean> { return this.unsupported('toggleDisplay'); }
   async setMode(_mode: string): Promise<boolean> { return this.unsupported('setMode'); }
@@ -193,7 +209,10 @@ export abstract class VeSyncHumidifier extends VeSyncBaseToggleDevice<Humidifier
    * This call does not change the mode, and some models refuse it in other modes or while off.
    */
   async setHumidity(_humidity: number): Promise<boolean> { return this.unsupported('setHumidity'); }
-  /** 0-100; 0 turns the night light off. */
+  /**
+   * 0-100; 0 turns the night light off. On the OasisMist 1000S and Sprout, 0 leaves the previous brightness
+   * in `state.nightlightBrightness`, so read `state.nightlightStatus` to tell whether the light is on.
+   */
   async setNightlightBrightness(_brightness: number): Promise<boolean> { return this.unsupported('setNightlightBrightness'); }
   async toggleNightlight(_toggle?: boolean | null): Promise<boolean> { return this.unsupported('toggleNightlight'); }
   /**

@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { join } from 'node:path';
 import { describe, it, mock } from 'node:test';
 import {
   VeSyncAPIResponseError, VeSyncAPIStatusCodeError, VeSyncError, VeSyncInvalidCredentialsError, VeSyncLoginError, VeSyncRateLimitError,
@@ -168,6 +170,22 @@ describe('redaction', () => {
     assert.ok(!log.text.includes('"4821"'));
   });
 
+  it('redacts MAC addresses and Wi-Fi names in API logs', async () => {
+    const { api, m, log } = setup();
+    const prop = { powerSwitch: 1, connectionStatus: 'online', wifiMac: 'aa:bb:cc:00:00:01', BTMac: 'aa:bb:cc:00:00:03', wifiName: 'HomeNet-5G', wifiRssi: -61 };
+    api.reply(deviceList(item('cid-mac', { deviceProp: prop })), status({
+      powerSwitch: 1, humidity: 55,
+      sensorContent: { selfSensorMac: 'aa:bb:cc:00:00:05', selfSensorStatus: 'on' },
+      sensorInfos: [{ sensorId: 'aa:bb:cc:00:00:07', sensorType: 2 }],
+      future: { peer: 'AA:BB:CC:00:00:09', at: '12:30:45' },
+    }));
+    await m.update();
+    assert.equal(m.devices.get('cid-mac')!.macId, 'aa:bb:cc:00:00:01');
+    for (const k of ['wifiMac', 'BTMac', 'wifiName', 'selfSensorMac', 'sensorId', 'peer']) assert.ok(log.text.includes(`"${k}":"${REDACTED}"`), k);
+    assert.ok(!/aa:bb:cc|HomeNet/i.test(log.text), log.text);
+    for (const kept of ['"wifiRssi":-61', '"selfSensorStatus":"on"', '"sensorType":2', '"at":"12:30:45"']) assert.ok(log.text.includes(kept), kept);
+  });
+
   it('redacts malformed responses in debug logs', async () => {
     const { api, m, log } = setup();
     api.reply(deviceList({ cid: 'cid-not-for-logs' }));
@@ -197,5 +215,21 @@ describe('redaction', () => {
       assert.equal(spy.mock.callCount(), 1);
       assert.ok(!JSON.stringify(spy.mock.calls[0].arguments).includes('console-secret'));
     } finally { spy.mock.restore(); }
+  });
+
+  it('writes whole API responses to stdout with debug', () => {
+    const list = deviceList(item('cid-stdout', { deviceName: 'Listed Device' }));
+    const script = `
+      const { VeSync } = require(${JSON.stringify(join(__dirname, '../../src/core/manager.js'))});
+      const [list, status] = ${JSON.stringify([list, status({ powerSwitch: 1, humidity: 57 })])};
+      const transport = async (req) => ({ status: 200, body: req.url.endsWith('/devices') ? list : status });
+      const m = new VeSync({ debug: true, transport });
+      m.setCredentials({ token: 'stdout-token', accountId: 'acct-1', countryCode: 'US', region: 'US' });
+      m.update().then(() => m.close());`;
+    const r = spawnSync(process.execPath, ['-e', script], { encoding: 'utf8' });
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /"deviceName":"Listed Device"/);
+    assert.match(r.stdout, /"humidity":57/);
+    assert.doesNotMatch(r.stdout, /\[Object\]|\[Array\]|cid-stdout|stdout-token/);
   });
 });

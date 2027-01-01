@@ -9,7 +9,7 @@ import { contractSuite, sameValue as same, type Correction } from '../helpers/co
 const REASONS: Record<string, string> = {
   VeSyncBulbESL100MC: 'ESL100MC applies `action`, compares colors by value and mode, and rejects invalid RGB',
   VeSyncBulbESL100: 'ESL100 reads timers and compares brightness with the current level',
-  VeSyncBulbValcenoA19MC: 'XYD0001 keeps its power state when a toggle is rejected and rounds hue',
+  VeSyncBulbValcenoA19MC: 'XYD0001 keeps its power state when a toggle is rejected, rounds hue and sends the HSV value as brightness',
 };
 
 const isDetails = (s: Json) => s.method === 'getDetails' || s.method === 'update';
@@ -132,7 +132,8 @@ function correct(trace: Json): Correction | null {
     } else if (trace.className === 'VeSyncBulbESL100') {
       const level = step.method === 'setBrightness' && isPercent(step.args[0]) ? Math.trunc(step.args[0]) : null;
       const redundant = level !== null && before.deviceStatus === 'on' && level === before.brightness;
-      const timers = step.method === 'getTimer' && succeeded(step) ? step.calls[0].response.result?.timers : null;
+      const answer = step.method === 'getTimer' && succeeded(step) ? step.calls[0].response.result?.timers : null;
+      const timers = isDict(answer) ? [answer] : answer;
       if (redundant && step.calls.length) rewrite([], true, {});
       else if (level !== null && !redundant && !step.calls.length && step.result === true) {
         const call = synth((b) => {
@@ -163,6 +164,11 @@ function correct(trace: Json): Correction | null {
       Object.assign(expected, delta);
       // Every accepted XYD0001 status, from a poll or a setLightStatusV2 command, sets the color.
       const method = step.calls[0]?.body?.payload?.method;
+      const data = method === 'setLightStatusV2' ? step.calls[0].body.payload.data : null;
+      if (isDict(data) && data.colorMode === 'hsv' && data.brightness === '' && typeof data.value === 'number') {
+        Object.assign(data, { brightness: data.value, value: '' });
+        changed = true;
+      }
       const applied = (method === 'getLightStatusV2' || method === 'setLightStatusV2') && succeeded(step);
       const r = applied ? parseModel<ValcenoResponse>(ResponseValcenoStatus, step.calls[0].response)?.result.result : null;
       if (r) Object.assign(expected, colorState(Color.fromHsv(hueFromWire(r.hue), r.saturation / 100, r.value)));

@@ -5,7 +5,7 @@ import { VeSyncRateLimitError } from '../../src/core/errors';
 import { DEVICE_MAP, getDeviceConfigOfType, type HumidifierMap } from '../../src/core/deviceMap';
 import { Timer } from '../../src/core/timer';
 import { clock, type Json } from '../../src/core/util';
-import type { VeSyncHumidifier } from '../../src/devices/humidifier/base';
+import type { AutoStopBand, VeSyncHumidifier } from '../../src/devices/humidifier/base';
 import { VeSyncLV600S, VeSyncSproutHumid, VeSyncSuperior6000S, drivers } from '../../src/devices/humidifier/drivers-modern';
 import { MockManager, v2 } from '../helpers/mock';
 
@@ -108,6 +108,27 @@ describe('registration and capabilities', () => {
     assert.deepEqual(traits('LEH-S602S-WUS'), [false, 200]);
     assert.deepEqual(traits('LEH-B381S-WUS'), [false, 200]);
     assert.deepEqual(traits('LUH-A603S-WUS'), [true, 200]);
+  });
+
+  it('gives the offsets from the target at which each model stops and resumes', async () => {
+    for (const e of DEVICE_MAP.filter((x) => x.className in drivers)) {
+      const want = e.className === 'VeSyncLV600S' ? { stop: 0, resume: -5 } : { stop: 0, resume: 0 };
+      for (const type of e.devTypes) {
+        const band: AutoStopBand = m.device<VeSyncHumidifier>(type).autoStopBand;
+        assert.deepEqual(band, want, type);
+        assert.ok(Object.isFrozen(band), type);
+      }
+    }
+    // Both LV600S generations describe auto stop alike.
+    const older = m.device<VeSyncHumidifier>('LUH-A602S-WUS');
+    const newer = m.device<VeSyncHumidifier>('LUH-A603S-WUS');
+    assert.deepEqual(newer.autoStopBand, older.autoStopBand);
+    assert.deepEqual([older.supports('autoStop'), newer.supports('autoStop')], [false, false]);
+
+    // The band is informational and leaves the reported flag alone.
+    const d = await lv600s({ workMode: 'humidity', humidity: 68, targetHumidity: 70, autoStopState: 1 });
+    assert.equal(await d.setHumidity(80), true);
+    assert.equal(d.state.autoStopTargetReached, true);
   });
 
   for (const { type, status } of MODELS) {

@@ -29,6 +29,11 @@ checked. A trace is skipped only when a later step depends on state that has div
   pyvesync drops the color, still sends the on/off command and returns `True`. Here no request is sent. This
   follows pyvesync's stated rule that out-of-range input returns `False` (`docs/pyvesync3.md`, "Input
   Validation") and matches pyvesync 2. Passing only some of the channels still omits the color, as in pyvesync.
+- **A single timer object is read.** A single object in `timers` is treated as a one-item list. pyvesync's
+  response model allows a single `counterTimer` object, but its readers accept only lists. The ESL100 uses the
+  same endpoint and answers with one object, or `null` when idle, and the ESWL01 also answers `null` when idle
+  (`pyvesync.log` in upstream commit `a81423a`). No populated response from a switch is known, so this is a
+  safeguard. No contract trace is affected. Covered in `test/devices/switch.test.ts`.
 - A non-finite or non-numeric timer duration returns `false` without a request.
 - A non-numeric timer id or duration in a response is recorded as an invalid response. pyvesync raises `ValueError`.
 - A numeric string passed to `setBrightness` is sent unchanged and stored as a number. Booleans are rejected.

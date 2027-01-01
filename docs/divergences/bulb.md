@@ -1,7 +1,7 @@
 # Bulbs
 
 Covers `VeSyncBulbESL100`, `VeSyncBulbESL100CW`, `VeSyncBulbESL100MC` and `VeSyncBulbValcenoA19MC` (XYD0001).
-Request shapes for valid commands match pyvesync.
+Request shapes for valid commands match pyvesync, except for XYD0001 color commands.
 
 ## Contract traces
 
@@ -17,6 +17,7 @@ checked. A trace is skipped only when a later step depends on state that has div
 | `synthetic::ESL100MC::errors` | Power state from `action` |
 | `synthetic::ESL100::timer` | ESL100 timer reading |
 | `synthetic::XYD0001::errors` | Rejected toggle, hue rounding |
+| `synthetic::XYD0001::setHsv`, `::setRgb`, `::setStatus` and the upstream `set_hsv` test | HSV value in `brightness` |
 | Every other XYD0001 trace that reads a hue | Hue rounding |
 
 ## ESL100MC
@@ -37,10 +38,15 @@ checked. A trace is skipped only when a later step depends on state that has div
 
 ## ESL100
 
-- **`getTimer` reads the first timer.** pyvesync checks whether the whole list is a timer item, which is never
-  true, so it never stores a timer. The first item is used, as on every other device. Because that code never
-  ran, the response shape is unconfirmed. Both v1 shapes are accepted: `counterTimer`, which pyvesync's code
-  expects, and `counterTime`, which the ESL100CW and ESWD16 use with the same add and delete requests.
+- **`getTimer` reads the timer.** A real ESL100 answers `timer/getTimers` with a single `counterTimer` object
+  in `timers`, and with `null` when no timer is set. This is visible in `pyvesync.log`, committed upstream in
+  `a81423a` (April 2025). pyvesync's response model allows that single object and its reader is written for it,
+  but the reader first returns unless `timers` is a list, and then checks whether the whole list is a timer
+  item. It therefore never stores a timer, and the same log shows it reporting "No timers found". Here a single
+  object is read as a one-item list and the first item is used, as on every other device. Lists and the
+  `counterTime` shape of the ESL100CW and ESWD16 are accepted too. A single object that carries both keys is
+  read as `counterTimer`, the only single-object shape in pyvesync's model. `synthetic::ESL100::timer` uses a
+  list. The captured shape is covered in `test/devices/bulb.test.ts`.
 - **The redundant-brightness check uses the current level.** pyvesync compares the request with
   `self.supports_brightness`, a boolean. Setting brightness to 1 while the bulb was on was therefore always
   skipped. The request is now compared with `state.brightness`, as pyvesync 2 and the other bulbs do.
@@ -48,6 +54,17 @@ checked. A trace is skipped only when a later step depends on state that has div
 
 ## XYD0001
 
+- **Color commands send the HSV value in `brightness`.** `setHsv`, `setRgb` and `setStatus` with a full color
+  put the value in the `brightness` field and leave `value` empty. pyvesync 3 does the opposite. Responses are
+  still read from `value`. The author of the upstream driver, who tested it on the bulb, noted in pyvesync PR
+  #138 that "color value is actually set by the brightness parameter when color_mode = hsv", and in PR #151
+  (commit `d998567`) fixed `set_hsv` "because the API expectes the `Value` paramter in the `brightness` field,
+  but then it send the status back of `Value` in the actual `Value` field". pyvesync 2 kept that fix. The
+  pyvesync 3 refactor (`bf8f9fb`) moved the level back to `value` under the unchanged comment "the api expects
+  the hsv Value in the brightness parameter". The maintainer asked for a test of `set_hsv` in issue #284 and
+  released without one. A later documentation pass (`cec4c0e`) reworded the comment to match the code. In
+  `setStatus`, `colorValue` takes precedence over `brightness`, as in pyvesync 2 and 3. Covered in
+  `test/devices/bulb.test.ts`.
 - **A rejected toggle keeps the prior power state.** pyvesync sets `state.device_status` to `off` whenever
   `toggle_switch` fails, so a failed `turn_off` looked successful. This is left over from older code that marked
   the bulb offline and off on any error.
@@ -63,6 +80,8 @@ checked. A trace is skipped only when a later step depends on state that has div
 
 ## General
 
+- A single timer object is accepted on the ESL100CW as well, because both bulbs share the parser. pyvesync
+  ignores it there. No contract trace is affected.
 - A non-finite or non-numeric timer duration returns `false` without a request.
 - A non-numeric timer id or duration in a response is recorded as an invalid response. pyvesync raises `ValueError`.
 - Numeric strings are accepted for brightness and color temperature, as in pyvesync, but are stored as numbers.
@@ -74,7 +93,7 @@ checked. A trace is skipped only when a later step depends on state that has div
   ESL100MC in color mode, where `setBrightness` forces white, it rescales the current color through its HSV value
   and remembers the original color so repeated changes do not drift. The level in effect is then
   `state.hsv.value`; `state.brightness` keeps pyvesync's meaning. The XYD0001 keeps the default because its
-  `brightness` command does not change mode and was documented upstream as also setting the color value.
+  `brightness` command does not change mode and also sets the color value.
 - `level` on `VeSyncBulb` reports the value `setLevel` controls: `state.hsv.value` on the ESL100MC in color
   mode and `state.brightness` everywhere else. It is `null` when unknown.
 - `capabilities` reports `timer`, `brightness`, `colorTemp` and `color`.

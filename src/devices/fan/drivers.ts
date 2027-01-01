@@ -1,5 +1,5 @@
 import type { DeviceDetails, DeviceManager } from '../../core/base';
-import { ConnectionStatus, DeviceStatus, TemperatureUnits, statusFromBool, statusFromInt, toCelsius } from '../../core/const';
+import { ConnectionStatus, DeviceStatus, FanModes, TemperatureUnits, statusFromBool, statusFromInt, toCelsius } from '../../core/const';
 import type { FanMap } from '../../core/deviceMap';
 import { Timer } from '../../core/timer';
 import { bumpLevel, hasKey, isNil, truthy, type Json } from '../../core/util';
@@ -18,6 +18,14 @@ function modeFor(modes: Record<string, string>, wire: string): string | null {
 
 const levelData = (level: number): Json => ({ levelIdx: 0, levelType: 'wind', manualSpeedLevel: level });
 
+/** An accepted speed change takes a fan out of turbo. pyvesync leaves the mode at turbo. */
+function leaveTurbo(s: FanState): void {
+  if (s.mode === FanModes.TURBO) s.mode = FanModes.NORMAL;
+}
+
+/** Seconds by which a status countdown may differ from the known timer and still be the same timer. */
+const TIMER_TOLERANCE = 60;
+
 class TowerFanState extends FanState {
   /** `temperature` holds the raw reading in tenths of a degree Fahrenheit. */
   override get temperatureCelsius(): number | null {
@@ -29,9 +37,20 @@ class TowerFanState extends FanState {
 
 /** Levoit Classic 42-Inch Tower Fan (LTF-F422S). */
 export class VeSyncTowerFan extends VeSyncFanBase {
+  /** Countdown from the last status read, until `refreshTimer()` applies it. */
+  private _countdown: { left: number; known: Timer | null; after: Timer | null } | null = null;
+
   constructor(details: DeviceDetails, manager: DeviceManager, config: FanMap) {
     super(details, manager, config);
     this.state = new TowerFanState(details, config);
+  }
+
+  /**
+   * False: real fans reject the timer requests pyvesync uses. The timer methods still send them, and
+   * `refreshTimer()` follows the countdown in the status.
+   */
+  override get supportsTimer(): boolean {
+    return false;
   }
 
   private setFanState(res: TowerFanResult): void {
@@ -63,7 +82,10 @@ export class VeSyncTowerFan extends VeSyncFanBase {
 
   async getDetails(): Promise<void> {
     const res = this.bypassV2Model<TowerFanResult>('getDetails', await this.callBypassV2('getTowerFanStatus'), TowerFanResultSchema);
-    if (res) this.setFanState(res);
+    if (!res) return;
+    const known = this.state.timer ?? null;
+    this.setFanState(res);
+    this._countdown = { left: res.timerRemain, known, after: this.state.timer ?? null };
   }
 
   private async send(name: string, method: string, data: Json): Promise<boolean> {
@@ -94,6 +116,7 @@ export class VeSyncTowerFan extends VeSyncFanBase {
     if (!(await this.send('setFanSpeed', 'setLevel', levelData(level)))) return false;
     this.state.fanLevel = level;
     this.state.fanSetLevel = level;
+    leaveTurbo(this.state);
     return true;
   }
 
@@ -123,6 +146,29 @@ export class VeSyncTowerFan extends VeSyncFanBase {
     this.state.displayingType = statusFromBool(toggle);
     return true;
   }
+
+  /**
+   * Apply the countdown from the last `update()` to `state.timer` without a request. A countdown that matches
+   * the known timer advances it and keeps its duration, action and id. No countdown, or an expired timer, clears it.
+   */
+  override async refreshTimer(): Promise<Timer | null> {
+    const hint = this._countdown;
+    this._countdown = null;
+    const s = this.state;
+    // A timer changed since the status read is newer than the countdown.
+    if (hint && hint.after === (s.timer ?? null)) {
+      const { known, after } = hint;
+      if (hint.left <= 0) s.timer = null;
+      else if (known?.running && after?.running && hint.left <= known.timerDuration
+        && Math.abs(known.timeRemaining - after.timeRemaining) <= TIMER_TOLERANCE) {
+        s.timer = new Timer({ timerDuration: known.timerDuration, action: known.action, id: known.id, remaining: after.timeRemaining });
+      }
+    }
+    if (s.timer?.done) s.timer = null;
+    return s.timer;
+  }
+
+  // The timer commands below send pyvesync's requests, which real fans reject. See `supportsTimer`.
 
   /** Reads into `state.timer` and, like pyvesync, always resolves null. */
   override async getTimer(): Promise<Timer | null> {
@@ -221,6 +267,7 @@ export class VeSyncPedestalFan extends VeSyncFanBase {
     if (!this.fanLevels.includes(level)) return this.invalid(`Invalid fan speed level ${speed}`);
     if (!(await this.send('setFanSpeed', 'setLevel', levelData(level)))) return false;
     this.state.fanLevel = level;
+    leaveTurbo(this.state);
     return true;
   }
 

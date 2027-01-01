@@ -52,3 +52,12 @@ const UNCONFIRMED_AUTO_PREFERENCES: readonly string[] = ['EL551S'];
 
 /** Whether the auto preferences listed for this family can be offered to consumers. */
 export const autoPreferencesConfirmed = (setupEntry: string): boolean => !UNCONFIRMED_AUTO_PREFERENCES.includes(setupEntry);
+
+/**
+ * Families that have working light detection although pyvesync does not list the feature. The Vital 100S
+ * accepts `setLightDetection` and refuses display commands while light detection is on.
+ */
+const UNLISTED_LIGHT_DETECTION: readonly string[] = ['LAP-V102S'];
+
+/** Whether this family has light detection that pyvesync's feature list leaves out. */
+export const hasUnlistedLightDetection = (setupEntry: string): boolean => UNLISTED_LIGHT_DETECTION.includes(setupEntry);

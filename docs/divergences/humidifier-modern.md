@@ -58,6 +58,8 @@ explicit form of `toggleDryingMode()`.
 list omits it. `filterLife` and `temperature` are `true` on the same two models. `timer` is `false` on the
 Superior 6000S: its status reports a running countdown in `state.timer`, but it has no timer commands.
 `autoStop` is `false` on the LV600S (LUH-A603S), which reports auto-stop fields but has no control for them.
+The owner who added the model wrote that it "doesn't have an `auto off`" (pyvesync PR #484). The LUH-A602S
+reports the same capability value.
 
 ## `targetModes`
 
@@ -74,6 +76,21 @@ still sends the request in any mode. The shared behavior is described in
 The Sprout entry is the least certain. One capture in sleep mode shows the auto-stop flag set
 (home-assistant/core #189937), and no report shows whether a target is accepted there. That flag is weak
 evidence, since other models report it in manual mode too.
+
+## `autoStopBand`
+
+`autoStopBand` gives the offsets from the target, in percentage points, at which the unit stops and resumes.
+It is informational, and `state.autoStopTargetReached` is always what the unit reported. The shared behavior is
+described in [humidifier-classic.md](humidifier-classic.md).
+
+| Model | `stop` / `resume` | Evidence |
+| --- | --- | --- |
+| LV600S (LUH-A603S) | 0 / -5 | The LUH-A603S-WUS manual (p. 12): it stops at the set level and starts again "when the humidity drops to 5% below the set level". |
+| Superior 6000S | 0 / 0 | Captures in humidity mode show the stop flag at 50% with a 50% target (pyvesync PR #496) and at 41% with 40% (pyvesync #420). pyvesync's maintainer describes the mode as running "until the target humidity is reached" (pyvesync #302). The LEH-S602S manual says the unit "will stop when the target humidity level is reached". |
+| Sprout | 0 / 0 | The manual's table (p. 14) turns the fan off once the humidity reaches the target and uses the same table for starting. |
+
+The Superior 6000S manual covers Auto Mode on the unit, and its table keeps the fan on low above the target. No
+source gives a resume point for either evaporative model, so those entries are less certain than the LV600S one.
 
 ## `mistAdjustableInTargetMode` and `statusLagSeconds`
 

@@ -90,6 +90,8 @@ which follow pyvesync's `test_auth.py`, `test_manager_resilience.py`, `test_firm
 - Stale sub-devices are removed by `cid` and `subDeviceNo`. pyvesync removes the first device with that `cid`.
 - Devices without a driver are listed in `unsupportedDevices`. Any error thrown while constructing a device
   skips that device; pyvesync skips only on `VeSyncError`.
+- A skipped device is built again on every refresh. The first failure for each device is logged as a warning and
+  later ones at debug level. pyvesync warns every time. Covered by `test/core/devices.test.ts`.
 - The device list `traceId` is generated per request. pyvesync fixes it at import time.
 - `pollFilter` can leave devices out of `updateAllDevices`.
 - A failed status poll records the failure on `device.lastResponse`. Connection status is left unchanged.
@@ -103,6 +105,11 @@ which follow pyvesync's `test_auth.py`, `test_manager_resilience.py`, `test_firm
 - Logging and redaction are per client. Without a `logger` or `debug`, the client is silent. Redaction also
   covers `verifyEmail`, `deviceCid`, `cidList` and the thermostat PIN `lockPinCode`, and masks known secrets
   wherever they appear.
+- Redaction also hides hardware addresses and the Wi-Fi network name, which pyvesync logs in clear text:
+  `BTMac` in the device list (pyvesync issues #380 and #390), `wifiName` (#194), `selfSensorMac` in the Sprout
+  humidifier status (#452, redacted by Home Assistant's diagnostics), `sensorId` in the Eleva status (#545, where
+  it equals the `BTMac`), and any string value that is a MAC address written as six hex pairs joined by colons
+  or dashes. Covered by `test/shared/logger.test.ts` and `test/core/errors-logging.test.ts`.
 
 ## Rate limiting (off by default)
 

@@ -107,6 +107,34 @@ describe('discovery', () => {
     assert.equal(m.unsupportedDevices.length, 1);
   });
 
+  it('warns once per skipped device and keeps listing it', async () => {
+    const { api, m, log } = setup();
+    let attempts = 0;
+    FakeDevice.onBuild = (d) => {
+      if (d.cid !== 'bad') return;
+      attempts++;
+      throw new VeSyncError('WiFi_XX not found in PID map');
+    };
+    const bad = outlet('bad', { deviceName: 'Fryer' });
+    for (let i = 0; i < 3; i++) await load(api, m, bad, outlet('good'));
+    assert.equal(attempts, 3);
+    assert.equal(m.unsupportedDevices.length, 1);
+    const skipped = (level: string) => log.at(level).filter((l) => l.startsWith('Skipping device'));
+    assert.equal(skipped('warn').length, 1);
+    assert.deepEqual(skipped('debug'), [skipped('warn')[0], skipped('warn')[0]]);
+
+    // Another device, or another socket of the same one, gets its own warning.
+    const socket = outlet('bad', { deviceName: 'Fryer', subDeviceNo: 2 });
+    await load(api, m, bad, socket);
+    await load(api, m, bad, socket);
+    assert.equal(skipped('warn').length, 2);
+    assert.equal(m.unsupportedDevices.length, 2);
+
+    FakeDevice.onBuild = null;
+    assert.equal((await load(api, m, bad)).length, 1);
+    assert.deepEqual(m.unsupportedDevices, []);
+  });
+
   it('flattens deviceProp and falls back to uuid or macID', async () => {
     const { api, m } = setup();
     const [a, b] = await load(api, m,

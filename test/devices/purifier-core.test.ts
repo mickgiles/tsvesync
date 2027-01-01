@@ -6,7 +6,7 @@ import { VeSyncRateLimitError } from '../../src/core/errors';
 import { Timer } from '../../src/core/timer';
 import { clock, type Json } from '../../src/core/util';
 import type { VeSyncPurifier } from '../../src/devices/purifier/base';
-import { modelSensors } from '../../src/devices/purifier/core-capabilities';
+import { hasUnlistedLightDetection, modelSensors } from '../../src/devices/purifier/core-capabilities';
 import { VeSyncAir131, VeSyncAirBaseV2, VeSyncAirBypass, VeSyncAirRH131, VeSyncAirSprout } from '../../src/devices/purifier/drivers-core';
 import { MockManager, v1, v2 } from '../helpers/mock';
 
@@ -86,6 +86,34 @@ describe('purifier drivers', () => {
       assert.equal(d.statusLagSeconds, d instanceof VeSyncAirBypass ? 200 : 0, e.setupEntry);
     }
   });
+
+  it('says which purifiers report the chosen fan level separately', () => {
+    const reports: Record<string, boolean> = {};
+    for (const e of DEVICE_MAP) if (e.productType === 'purifier') reports[e.setupEntry] = make(e.devTypes[0]).reportsFanSetLevel;
+    assert.deepEqual(reports, {
+      Core200S: false, Core300S: false, Core400S: false, Core600S: false, 'LV-PUR131S': false, 'LV-RH131S': false,
+      'LAP-V102S': true, 'LAP-V201S': true, EL551S: true, 'LAP-B851S-WUS': true,
+      'LAP-P201S': true, 'LAP-P501S': true, 'LAP-C341S': true, 'LAP-C511S': true,
+    });
+  });
+
+  it('fills fanSetLevel as reportsFanSetLevel describes', async () => {
+    const cases: [string, Json, number, number][] = [
+      ['Core200S', core({ mode: 'sleep', level: 1 }), 1, 1],
+      ['Core300S', core({ mode: 'auto', level: 3 }), 3, 3],
+      ['LV-PUR131S', pur131({ level: 2, levelNew: 7 }), 2, 2],
+      ['LV-RH131S', rh131({ level: 3 }), 3, 3],
+      ['LAP-V102S-WUS', vital({ workMode: 'auto', manualSpeedLevel: 3, fanSpeedLevel: 0 }), 0, 3],
+      ['LAP-V201S-WUS', vital({ powerSwitch: 0, manualSpeedLevel: 4, fanSpeedLevel: 255 }), 0, 4],
+      ['LAP-EL551S-WUS', vital({ workMode: 'auto', manualSpeedLevel: 1, fanSpeedLevel: 3 }), 3, 1],
+      ['LAP-B851S-WUS', sprout({ manualSpeedLevel: 4, fanSpeedLevel: 1 }), 1, 4],
+    ];
+    for (const [type, status, running, chosen] of cases) {
+      const d = await polled(type, status);
+      assert.deepEqual([d.state.fanLevel, d.state.fanSetLevel], [running, chosen], type);
+      assert.equal(d.reportsFanSetLevel, running !== chosen, type);
+    }
+  });
 });
 
 describe('purifier capabilities', () => {
@@ -100,7 +128,9 @@ describe('purifier capabilities', () => {
     Core300S: smart,
     Core400S: [...smart, 'resetFilter'],
     Core600S: smart,
-    'LAP-V102S-WUS': smart,
+    'LAP-V102S-WUS': [...smart, 'lightDetection'],
+    'LAP-V102S-WEU': [...smart, 'lightDetection'],
+    'LAP-V102S-NEW': [...smart, 'lightDetection'],
     'LAP-V201S-WUS': [...smart, 'lightDetection'],
     'LAP-V201S-NEW': [...smart, 'lightDetection'],
     'LAP-EL551S-WUS': [...base, 'airQuality', 'pm25', 'lightDetection', 'pm1', 'pm10'],
@@ -143,9 +173,28 @@ describe('VeSyncAirBypass', () => {
     await poll(d, without(without(core(), 'air_quality'), 'air_quality_value'));
     assert.equal(s.pm25, null);
     assert.equal(s.airQualityLevel, null);
-    assert.equal(s.fanSetLevel, 0);
+    assert.equal(s.fanSetLevel, 2);
     await poll(d, core({ air_quality: 9 }));
     assert.equal(s.airQualityLevel, -1);
+  });
+
+  it('fills fanSetLevel from the only level Core purifiers report', async () => {
+    for (const type of ['Core200S', 'Core300S', 'Core400S', 'Core600S']) {
+      const d = await polled(type, core({ level: 1 }));
+      assert.deepEqual([d.state.fanLevel, d.state.fanSetLevel], [1, 1], type);
+      assert.equal(await d.setFanSpeed(3), true);
+      assert.equal(await poll(d, core({ level: 3 })), true);
+      assert.deepEqual([d.state.fanLevel, d.state.fanSetLevel], [3, 3], type);
+      for (const levelNew of [null, 0]) {
+        await poll(d, core({ level: 2, levelNew }));
+        assert.equal(d.state.fanSetLevel, 2, `${type} levelNew ${levelNew}`);
+      }
+      await poll(d, core({ enabled: false, level: 0 }));
+      assert.deepEqual([d.state.fanLevel, d.state.fanSetLevel], [0, 0], type);
+      await poll(d, core({ level: 2 }));
+      assert.equal(await poll(d, without(core(), 'level')), false);
+      assert.equal(d.state.fanSetLevel, 2, type);
+    }
   });
 
   it('ignores air quality on Core 200S and reads its night light', async () => {
@@ -363,6 +412,40 @@ describe('VeSyncAirBaseV2', () => {
     assert.equal(await d.setAutoPreference('default'), true);
     assert.deepEqual(sent(), [['setAutoPreference', { autoPreferenceType: 'default', roomSize: 600 }]]);
     assert.equal(make('LAP-V201S-WUS').supports('autoPreference'), true);
+  });
+
+  it('offers light detection on the Vital 100S, which pyvesync leaves out', async () => {
+    const entry = DEVICE_MAP.find((e) => e.setupEntry === 'LAP-V102S')!;
+    for (const type of entry.devTypes) {
+      const d = make(type);
+      assert.equal(d.supports('lightDetection'), true, type);
+      assert.equal(d.supportsLightDetection, false, type);
+      assert.equal(d.hasFeature('light_detect'), false, type);
+    }
+    assert.deepEqual(DEVICE_MAP.filter((e) => hasUnlistedLightDetection(e.setupEntry)).map((e) => e.setupEntry), ['LAP-V102S']);
+    assert.equal(make('LAP-V201S-WUS').supportsLightDetection, true);
+    assert.equal(make('Core300S').supports('lightDetection'), false);
+    assert.equal(make('LAP-B851S-WUS').supports('lightDetection'), false);
+
+    // Status of a LAP-V102S-WEU posted in homebridge-tsvesync issue #11, shortened.
+    const d = await polled('LAP-V102S-WEU', {
+      powerSwitch: 0, filterLifePercent: 98, workMode: 'sleep', manualSpeedLevel: 3, fanSpeedLevel: 255, AQLevel: 1, PM25: 1,
+      screenState: 0, childLockSwitch: 0, screenSwitch: 1, lightDetectionSwitch: 1, environmentLightState: 0,
+      autoPreference: { autoPreferenceType: 'default', roomSize: 0 }, scheduleCount: 2, timerRemain: 0,
+      efficientModeTimeRemain: 0, errorCode: 0,
+    });
+    assert.deepEqual([d.state.lightDetectionSwitch, d.state.lightDetectionStatus], ['on', 'off']);
+    assert.equal(await d.turnOffLightDetection(), true);
+    assert.equal(d.state.lightDetectionSwitch, 'off');
+    assert.equal(await d.toggleLightDetection(), true);
+    assert.equal(d.state.lightDetectionSwitch, 'on');
+    assert.deepEqual(sent(), [
+      ['setLightDetection', { lightDetectionSwitch: 0 }],
+      ['setLightDetection', { lightDetectionSwitch: 1 }],
+    ]);
+    m.reply(rejected);
+    assert.equal(await d.turnOffLightDetection(), false);
+    assert.equal(d.state.lightDetectionSwitch, 'on');
   });
 
   it('propagates transport errors', async () => {

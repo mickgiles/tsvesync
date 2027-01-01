@@ -119,6 +119,7 @@ export class VeSync implements DeviceManager {
   private _stopReason: AuthStopReason | null = null;
   private _lockout: { error: VeSyncLoginError; since: number } | null = null;
   private _clears = 0;
+  private readonly _skipWarned = new Set<string>();
 
   constructor(options: VeSyncOptions = {}) {
     this.redact = options.redact ?? true;
@@ -593,7 +594,11 @@ export class VeSync implements DeviceManager {
         device = this._build(raw);
         if (!device) this.logger.debug(`Device type ${details.deviceType} not found in device map`);
       } catch (e) {
-        this.logger.warn(`Skipping device ${details.deviceName} (${details.deviceType}): ${errorMessage(e)}`);
+        // A skipped device is built again on every refresh, so warn only the first time.
+        const message = `Skipping device ${details.deviceName} (${details.deviceType}): ${errorMessage(e)}`;
+        if (this._skipWarned.has(key)) this.logger.debug(message);
+        else this.logger.warn(message);
+        this._skipWarned.add(key);
       }
       if (device) {
         this.devices.add(device);

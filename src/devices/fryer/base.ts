@@ -343,7 +343,11 @@ export abstract class VeSyncFryer extends VeSyncBaseDevice<FryerState, AirFryerM
     };
   }
 
-  /** The device's temperature unit, seeded from the device map and updated by `update()`. */
+  /**
+   * The device's temperature unit, seeded from the device map ('c' on the EU CS158) and updated by `update()`.
+   * The CS137/CS158 reports its unit only while a program is active, so until then the seeded unit applies.
+   * Assign a unit to override it.
+   */
   get tempUnit(): TemperatureUnits {
     return this._tempUnit;
   }

@@ -21,7 +21,7 @@ export interface ValcenoStatusOptions {
   colorHue?: number | null;
   /** 0-100. Needs `colorHue` and `colorValue`. */
   colorSaturation?: number | null;
-  /** 0-100. Needs `colorHue` and `colorSaturation`. */
+  /** 0-100. Needs `colorHue` and `colorSaturation`. Also sets the brightness. */
   colorValue?: number | null;
   /** `white`. Color modes need all three HSV values. */
   colorMode?: string | null;
@@ -31,13 +31,16 @@ const emptyPayload = (): ValcenoStatusPayload => ({
   force: 0, brightness: '', colorTemp: '', colorMode: '', hue: '', saturation: '', value: '',
 });
 
-/** The device takes hue and saturation on a 0-10000 scale. */
+/**
+ * The device takes hue and saturation on a 0-10000 scale.
+ * It expects the HSV value in `brightness`, although it reports it in `value`. pyvesync 3 sends `value`.
+ */
 function colorPayload(color: Color): ValcenoStatusPayload {
   return {
     ...emptyPayload(),
+    brightness: color.hsv.value,
     hue: Math.trunc((color.hsv.hue * 250) / 9),
     saturation: color.hsv.saturation * 100,
-    value: color.hsv.value,
     colorMode: 'hsv',
     force: 1,
   };
@@ -106,6 +109,7 @@ export class VeSyncBulbValcenoA19MC extends VeSyncBulb {
     return this.setHsv(color.hsv.hue, color.hsv.saturation, color.hsv.value);
   }
 
+  /** Set the color. `value` also becomes the bulb's brightness. */
   override async setHsv(hue: number, saturation: number, value: number): Promise<boolean> {
     const color = Color.fromHsv(hue, saturation, value);
     if (!color) return this.invalid('Invalid HSV values');

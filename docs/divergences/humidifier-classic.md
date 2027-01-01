@@ -60,6 +60,18 @@ Covers `VeSyncHumid200300S`, `VeSyncHumid200S`, `VeSyncHumid1000S` and the share
   the unit is on, as it does on `VeSyncHumid200300S`. While the unit is off only the setting changes, because
   a powered-off LUH-M101S reports a dark display even with the setting on (home-assistant/core #153976).
 
+- **`setNightlightBrightness(0)` on `VeSyncHumid1000S`.** pyvesync sends
+  `setLightStatus {brightness: 0, nightLightSwitch: 0}` and stores 0. It added that in PR #459, which has no
+  tests or captures, and its fixture reports brightness 0 while the light is off. Here the call sends
+  `nightLightSwitch: 0` with the last known brightness, or 100 when none is known, and keeps that value in
+  `state.nightlightBrightness`. This is what pyvesync does on the Sprout. ghuron/skills
+  (`vesync/scripts/vesync.mjs`, commit `2e05381`), tested on an LUH-M101S-WEUR, notes that "with brightness 0
+  the humidifier keeps the light as it was" and sends the same request. Real units keep a positive brightness
+  while off: 97 in pyvesync #390, 59 and 97 in home-assistant/core #153976 and 54 in
+  homebridge-levoit-humidifiers #83. The same method refuses brightness 0 with 11000000 on the Sprout
+  (spkesDE/com.spkes.vesync #57) and the NeoClassic 450S (pyvesync PR #556). Read `state.nightlightStatus` to
+  tell whether the light is on. Levels above 0 and `toggleNightlight()` are unchanged.
+
 ## Contract tests
 
 `test/contract/humidifier-classic.test.ts` uses the `correct` hook of the shared contract suite to rewrite the
@@ -68,7 +80,9 @@ the current fixtures these are `synthetic::*::timer` for all ten models, `synthe
 eight `VeSyncHumid200300S` and `VeSyncHumid200S` models, and `synthetic::*::setWarmLevel` for the four models
 with warm mist. The mist band affects `synthetic::*::setMistLevel` and pyvesync's recorded `set_mist_level`
 test for the eight nine-level models. The display change affects `synthetic::*::toggleDisplay` and the recorded
-`turn_on_display` and `turn_off_display` tests for the two `VeSyncHumid1000S` models. No recorded trace sets a
+`turn_on_display` and `turn_off_display` tests for the two `VeSyncHumid1000S` models. The night light change
+affects the request and `state.nightlightBrightness` in `synthetic::LUH-M101S-WEUR::setNightlightBrightness`.
+No recorded trace sets a
 mist level in auto or sleep on the Classic 300S or Dual 200S. Each trace is replayed in full against the
 behavior above. For `VeSyncHumid1000S` that includes translating the recorded timer list into the V2 shape.
 `test/devices/humidifier-classic.test.ts` covers each difference directly.
@@ -79,6 +93,15 @@ behavior above. For `VeSyncHumid1000S` that includes translating the recorded ti
 - `capabilities` reports the controls each model has. `nightlight` and `nightlightBrightness` describe
   `toggleNightlight()` and `setNightlightBrightness()`. Models with an RGB night light report `rgbNightlight`
   only, because those two commands refuse to run on them.
+- `capabilities.autoStop` is `false` on the LV600S (LUH-A602S), although pyvesync lists `auto_stop` for it. The
+  unit always stops at its target and has no setting for that. pyvesync added the flag to every existing
+  humidifier at once in PR #484, the change that introduced the LUH-A603S without it because that model "doesn't
+  have an `auto off`". In the app capture of an LUH-A602S in homebridge-levoit-humidifiers #13, `configuration`
+  holds only `auto_target_humidity` and `display`. Both units in home-assistant/core #157210 read the setting as
+  off with `auto_stop_target_reached` set. The manual (p. 12) and the app text shown in pyvesync PR #505 describe
+  the stop as unconditional. No public report shows `setAutomaticStop` sent to this model.
+  `toggleAutomaticStop()` still sends it, as pyvesync does, so no contract trace changes. `state.automaticStop`
+  keeps its upstream default of `false`.
 - `statusLagSeconds` is `200` on every humidifier. It tells consumers how long a status read can lag behind a
   command. On a US Classic 300S (LUH-A601S-WUSB) auto stop changes took 114 s and 184 s to appear
   in `getHumidifierStatus`. pyvesync PR #502 reports stale values for several minutes on the LUH-O451S-WEU, which is
@@ -98,6 +121,11 @@ behavior above. For `VeSyncHumid1000S` that includes translating the recorded ti
   to reach the target faster, and that plugin has skipped the switch to manual for this model since 2022. The
   flag is not derived from warm mist support: the LUH-O601S refuses a level change in auto
   (homebridge-levoit-humidifiers #67) and the LUH-O451S-WEU picks its own level there (tuct/levoit).
+- `autoStopBand` gives the offsets from the target, in percentage points, at which the unit stops and resumes
+  misting in `targetModes`. A running unit stops at `target + stop` and a stopped one resumes at
+  `target + resume`. With `{ stop: 0, resume: 0 }` it resumes below the target. Consumers can use this to
+  estimate whether a unit is paused while status reads lag. It is informational: `state.autoStopTargetReached`
+  is always what the unit reported. Models missing from `src/devices/humidifier/model-behavior.ts` get 0/0.
 
 ### Sources for `targetModes`
 
@@ -112,6 +140,22 @@ behavior above. For `VeSyncHumid1000S` that includes translating the recorded ti
 
 The EU and retail variants of the Dual 200S and OasisMist models are assumed to behave like their siblings.
 homebridge-levoit-humidifiers independently treats sleep on the LV600S and OasisMist models the same way.
+
+### Sources for `autoStopBand`
+
+| Models | `stop` / `resume` | Evidence |
+| --- | --- | --- |
+| Classic 300S | +5 / -5 | The app's Auto-Off setting says the unit "automatically stops when humidity levels reach 5% above your Target Humidity, and resumes if humidity levels drop 5% below Target Humidity" (screenshot in pyvesync #302, posted by a Classic 300S owner). The stock firmware sends the target with target - 5 and target + 5 for auto and sleep (tuct/levoit `devices/levoit-classic-300s/PROTOCOL.md`, Taxom/levoit-classic-300s-uart-protocol `docs/A5_UART_protocol.md`). The manual (p. 13) gives a default range of 40-50% around the factory target of 45%. |
+| Dual 200S, LUH-D301S | +5 / -5 | The Dual 200S, LUH-D301S-WEU and LUH-D301S-KEUR manuals use the same wording and the same 40-50% default as the Classic 300S manual. Captures show a `Dual200S` paused at 54% with a 58% target (pyvesync #95), and an LUH-D301S-WUSR with a 40% target running at 42% (homebridge-levoit-humidifiers #44) and paused at 35% (#43). |
+| LV600S (LUH-A602S) | 0 / -5 | The manual (p. 12): it stops at the set level and starts again "when the humidity drops to 5% below the set level". The app says the same (pyvesync PR #505). A unit in home-assistant/core #157210 was paused at 68% with a 70% target. |
+| Classic 200S | 0 / 0 | The manual (p. 10) gives a single default of 45%, says the unit stops "when the target humidity level is reached" and resumes when humidity "drops below the target humidity level". It has auto stop off by default and mentions no range. The only capture in auto, paused at 42% with a 40% target (pyvesync #114), fits either this or the Classic 300S band. |
+| OasisMist 4.5L, 600S and 1000S | 0 / 0 | The LUH-O451S, LUH-O601S and LUH-M101S manuals stop at the target itself (60% by default) and use one table for starting and stopping. A UART capture of an LUH-O451S-WEU shows the stop at exactly 46% with a 46% target, and its firmware sends no band (tuct/levoit `devices/levoit-oasismist-450s`). |
+
+The Classic 200S entry is the least certain. The unit could share the Classic 300S band, but no manual, capture
+or owner report found for it says so. For the OasisMist models the resume point rests on the manuals alone. One
+LUH-O451S-WEU was still paused one point below its target (vlebourl/custom_vesync #172), and no source gives a
+margin. The LUH-D301S-WJP and the OasisMist variants without their own evidence are assumed to match their
+siblings.
 
 ## pyvesync behavior kept on purpose
 

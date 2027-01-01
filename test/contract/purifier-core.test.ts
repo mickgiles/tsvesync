@@ -3,7 +3,7 @@ import { parseErrorCode } from '../../src/core/errors';
 import { Timer } from '../../src/core/timer';
 import { bumpLevel, isDict, isNil, parseModel, toInt, type Json, type Schema } from '../../src/core/util';
 import {
-  PurifierNightlight, PurifierSproutResult, PurifierVitalDetailsResult, ResultV2AddTimerV2, ResultV2GetTimer,
+  PurifierCoreDetailsResult, PurifierNightlight, PurifierSproutResult, PurifierVitalDetailsResult, ResultV2AddTimerV2, ResultV2GetTimer,
 } from '../../src/devices/purifier/core-models';
 import { atTime, contractSuite, rewriteTrace, sameValue, traceDiffers, type Correction } from '../helpers/contract';
 import { CONTRACT_SCOPES } from '../helpers/contract-scope';
@@ -153,6 +153,27 @@ function correctTimers(recorded: Json): Correction | null {
   return { reason: REASON, trace: rewrite(trace) ? trace : null };
 }
 
+/** Expect Core purifiers to fill `fanSetLevel` from `level` when the status has no `levelNew`. */
+const correctCoreLevel = rewriteTrace('Core fanSetLevel falls back to level (docs/divergences/purifier-core.md)', (trace) => {
+  if (trace.className !== 'VeSyncAirBypass') return;
+  let upstream = trace.initialState.fanSetLevel;
+  let expected = upstream;
+  for (const step of trace.steps as Json[]) {
+    const seed: Json = step.seed?.state ?? {};
+    if ('fanSetLevel' in seed) upstream = expected = seed.fanSetLevel;
+    const delta: Json = step.state ?? {};
+    const prior = expected;
+    if ('fanSetLevel' in delta) upstream = delta.fanSetLevel;
+    const payload: Json | undefined = step.calls[0]?.body?.payload;
+    if (step.method === 'getDetails' || step.method === 'update') {
+      const status = parseModel(PurifierCoreDetailsResult, innerOf(step));
+      if (status) expected = status.levelNew || status.level || 0;
+    } else if (step.result === true && payload?.method === 'setLevel') expected = payload.data.level;
+    else if ('fanSetLevel' in delta) expected = upstream;
+    if ('fanSetLevel' in delta || !sameValue(prior, expected)) (step.state ??= {}).fanSetLevel = expected;
+  }
+});
+
 /** Expect the Sprout Air readings that pyvesync does not take from the status. */
 const correctSprout = rewriteTrace('Sprout Air reads nightLight and filterLifePercent (docs/divergences/purifier-core.md)', (trace) => {
   if (trace.className !== 'VeSyncAirSprout') return;
@@ -253,7 +274,7 @@ function chain(recorded: Json, prev: Correction | null, fix: (trace: Json) => Co
 }
 
 function correct(recorded: Json): Correction | null {
-  return chain(recorded, chain(recorded, correctTimers(recorded), correctSprout), correctSproutFan);
+  return chain(recorded, chain(recorded, chain(recorded, correctTimers(recorded), correctSprout), correctSproutFan), correctCoreLevel);
 }
 
 contractSuite('purifier', {

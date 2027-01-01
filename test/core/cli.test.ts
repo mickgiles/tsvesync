@@ -170,6 +170,24 @@ describe('cli', () => {
     for (const s of ['secret-cid', 'other-cid', 'Private Room', 'Hidden Grill', USER, ACCOUNT, 'sample_tk']) assert.ok(!r.out.includes(s), s);
   });
 
+  it('lists models that report sensor and Bluetooth addresses', async () => {
+    const fixtures = JSON.parse(readFileSync(join(process.env.TSVESYNC_ROOT ?? process.cwd(), 'test/fixtures/pyvesync/devices.json'), 'utf8'));
+    const sprout = fixtures['LEH-B381S'];
+    const eleva = fixtures['LAP-C341S'];
+    sprout.details.result.result.sensorContent.selfSensorMac = 'aa:bb:cc:00:00:05';
+    eleva.details.result.result.sensorInfos[0].sensorId = 'aa:bb:cc:00:00:07';
+    const deviceProp = { connectionStatus: 'online', wifiMac: 'aa:bb:cc:00:00:01', BTMac: 'aa:bb:cc:00:00:03', wifiName: 'HomeNet-5G' };
+    await new FileSessionStore(file).save(session());
+    api.reply(deviceList({ ...sprout.device, deviceProp }, { ...eleva.device, deviceProp }));
+    api.handler = (req) => (req.json.cid === sprout.device.cid ? sprout : eleva).details;
+    const r = await run(['devices', '--session', file], [], {});
+    assert.equal(r.code, 0, r.err);
+    const { devices } = JSON.parse(r.out);
+    assert.deepEqual(devices.map((d: any) => [d.model, d.lastResponse.code]), [[sprout.device.deviceType, 0], [eleva.device.deviceType, 0]]);
+    for (const d of devices) assert.ok(!JSON.stringify(d.state).includes(REDACTED), d.model);
+    assert.ok(!/aa:bb:cc|HomeNet/.test(r.out));
+  });
+
   it('explains missing and expired sessions', async () => {
     assert.match((await run(['devices', '--session', file])).err, /No saved session/);
     await new FileSessionStore(file).save(session());

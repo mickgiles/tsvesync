@@ -5,6 +5,27 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.0-beta.2] - 2027-01-01
+
+### Added
+- **Auto Stop Band**: `autoStopBand` on humidifiers gives the offsets from the target at which each model stops and resumes misting.
+- **Fan Set Level**: `reportsFanSetLevel` on purifiers says whether the model reports `state.fanSetLevel` separately from `state.fanLevel`.
+
+### Changed
+- **Tower Fan Timer**: The tower fan (LTF-F422S) reports `capabilities.timer` as `false`, because real fans reject pyvesync's timer commands. `refreshTimer()` still follows a timer started on the fan or in the VeSync app.
+- **LV600S Auto Stop**: `capabilities.autoStop` is `false` on the LUH-A602S, which always stops at its target and has no setting for it.
+
+### Fixed
+- **ESL100 Timers**: Timers are read from the single-object response real bulbs send, so `refreshTimer()` finds them and `clearTimer()` can cancel them. The ESW15, ESO15-TB and wall switches accept the same shape.
+- **EU CS158 Fryers**: EU CS158 air fryers start in Celsius, so a cook can be started from an idle fryer.
+- **XYD0001 Color**: `setHsv()` and `setRgb()` apply the requested brightness.
+- **Vital 100S**: The LAP-V102S reports the `lightDetection` capability.
+- **Core Purifiers**: `state.fanSetLevel` holds the reported fan level after a status read.
+- **Fan Turbo Mode**: `setFanSpeed()` on a tower or pedestal fan in turbo mode sets `state.mode` to `'normal'`.
+- **OasisMist 1000S Night Light**: `setNightlightBrightness(0)` turns the light off and keeps the previous brightness.
+- **Debug Logging**: `debug: true` prints complete API requests and responses. Logs redact Bluetooth and sensor MAC addresses and the Wi-Fi network name.
+- **Repeated Warnings**: An offline ESW10 no longer logs a warning on every poll, and a device that cannot be set up is reported once.
+
 ## [2.0.0-beta.1] - 2027-01-01
 
 tsvesync has been rewritten as a port of [pyvesync](https://github.com/webdjoe/pyvesync) 3.7.0. The public API changed throughout. See the [migration guide](docs/MIGRATION.md).

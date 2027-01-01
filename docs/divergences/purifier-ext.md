@@ -20,6 +20,8 @@ Every contract trace for these classes runs unchanged. None is skipped and no st
   tells consumers how long a status read can lag behind a command. pyvesync documents a lag of about 3 minutes for
   Eleva but has no attribute for it. pyvesync issue #545 measured 184 s on an Eleva 300X, and in pyvesync PR #532
   two Vital Pet Pro units showed a change between 120 and 180 s after the command.
+- `reportsFanSetLevel` is `true`, inherited from `VeSyncAirBaseV2` (see [purifier-core.md](purifier-core.md)).
+  These drivers read `manualSpeedLevel` into `state.fanSetLevel`, apart from the running `state.fanLevel`.
 - `capabilities` lists the sensors and controls each model really has. `carbonFilterLife` is `true` on both Eleva
   drivers, whose purifiers track a separate carbon filter in `state.carbonFilterLife`, and `false` on every other
   purifier.

@@ -689,6 +689,19 @@ for (const type of ['ESW15-USA', 'ESO15-TB']) {
       assert.deepEqual(d.state.timer?.toJSON(), { id: 42, timerDuration: 600, action: 'off', timeRemaining: 600, status: 'active' });
     });
 
+    it('reads a single timer object', async () => {
+      const single = { timerId: '42', ...T1, status: '1', uuid: 'u' };
+      for (const timers of [single, { ...single, counterTime: '600' }]) {
+        d.state.timer = timer();
+        m.reply(v1({ timers }));
+        assert.equal(await d.getTimer(), null);
+        assert.deepEqual(d.state.timer?.toJSON(), { id: 42, timerDuration: 600, action: 'off', timeRemaining: 600, status: 'active' });
+      }
+      m.reply(v1());
+      assert.equal(await d.clearTimer(), true);
+      assert.equal(m.last.body!.timerId, '42');
+    });
+
     it('refreshTimer() returns the timer and survives failures', async () => {
       m.reply(v1({ timers: [T1] }), REJECTED, v1({ timers: [{ ...without(T1, 'counterTimer'), counterTime: '600', uuid: 'u' }] }), v1({ timers: [] }));
       const t = await d.refreshTimer();
@@ -699,7 +712,7 @@ for (const type of ['ESW15-USA', 'ESO15-TB']) {
     });
 
     it('clears state when no timer is listed', async () => {
-      for (const result of [{ timers: [] }, { timers: null }, {}, { timers: T1 }, { timers: [{}] }]) {
+      for (const result of [{ timers: [] }, { timers: null }, {}, { timers: {} }, { timers: { timerID: '42' } }, { timers: [{}] }]) {
         d.state.timer = timer();
         m.reply(v1(result));
         await d.getTimer();
@@ -710,7 +723,7 @@ for (const type of ['ESW15-USA', 'ESO15-TB']) {
     it('keeps state when the read fails', async () => {
       const prior = (d.state.timer = timer());
       const other = { ...without(T1, 'counterTimer'), counterTime: '600', uuid: 'u' };
-      for (const body of [REJECTED, NO_RESULT, v1({ timers: [other] }), v1({ timers: [{ ...T1, counterTimer: 'x' }] }), v1({ timers: [{ ...T1, timerID: 'x' }] })]) {
+      for (const body of [REJECTED, NO_RESULT, v1({ timers: [other] }), v1({ timers: [{ ...T1, counterTimer: 'x' }] }), v1({ timers: other }), v1({ timers: { ...T1, counterTimer: 'x' } }), v1({ timers: [{ ...T1, timerID: 'x' }] })]) {
         m.reply(body);
         assert.equal(await d.getTimer(), null);
         assert.equal(d.state.timer, prior);
@@ -768,6 +781,9 @@ it('resolves the v1 timer union in order', () => {
   assert.equal(parseTimerListV1([both]), 'other');
   assert.deepEqual(parseTimerListV1([{ ...T1, counterTime: '5' }]), [T1]);
   assert.equal(parseTimerListV1('x'), null);
+  assert.deepEqual(parseTimerListV1(both), [T1]);
+  assert.equal(parseTimerListV1(without(both, 'counterTimer')), 'other');
+  assert.equal(parseTimerListV1({}), null);
 });
 
 describe('energy windows', () => {
@@ -1032,6 +1048,16 @@ describe('VeSyncESW10USA', () => {
     assert.equal(d.isOn, true);
     await d.turnOff();
     assert.deepEqual(m.payload, { data: { id: 0, enabled: false }, method: 'setSwitch', source: 'APP' });
+  });
+
+  it('logs an offline answer at debug level', async () => {
+    const lines: string[] = [];
+    const at = (level: string) => (msg: string) => { lines.push(`${level} ${msg}`); };
+    m.logger = { debug: at('debug'), info: at('info'), warn: at('warn'), error: at('error') };
+    for (let i = 0; i < 3; i++) assert.equal(await poll(d, OFFLINE), false);
+    assert.equal(d.isOnline, false);
+    assert.deepEqual(lines.filter((l) => !l.startsWith('debug ')), []);
+    assert.equal(lines.filter((l) => l === 'debug Test: error getting details').length, 3);
   });
 
   it('reads the timer', async () => {

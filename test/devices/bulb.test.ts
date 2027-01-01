@@ -374,6 +374,13 @@ describe('bulb timers', () => {
         assert.equal(d.state.timer, null);
       });
 
+      it('reads a single timer object', async () => {
+        const { m, d } = await load(type, details);
+        m.reply(v1({ timers: item }));
+        assert.equal(await d.getTimer(), null);
+        assert.deepEqual(d.state.timer!.toJSON(), { id: 77, timerDuration: 600, action: 'off', timeRemaining: 600, status: 'active' });
+      });
+
       it('defaults the action to on while off', async () => {
         const { m, d } = await load(type, details);
         d.state.deviceStatus = 'off';
@@ -395,7 +402,7 @@ describe('bulb timers', () => {
         assert.equal(d.lastResponse!.name, 'INVALID_RESPONSE');
         d.state.timer = new Timer({ timerDuration: 100, action: 'on', id: 9 });
         await assertRejected(m, d, [() => d.clearTimer()]);
-        for (const reply of [REJECT, null, v1({ timers: [{ ...item, timerID: 'abc' }] })]) {
+        for (const reply of [REJECT, null, v1({ timers: [{ ...item, timerID: 'abc' }] }), v1({ timers: { ...item, timerID: 'abc' } })]) {
           m.reply(reply);
           assert.equal(await d.getTimer(), null);
           assert.equal(d.state.timer!.id, 9);
@@ -403,7 +410,7 @@ describe('bulb timers', () => {
       });
 
       it('handles an empty timer list', async () => {
-        for (const timers of [[], null, undefined, [{}], B]) {
+        for (const timers of [[], null, undefined, [{}], {}, { timerID: '77' }, 'x']) {
           const { m, d } = await load(type, details);
           d.state.timer = new Timer({ timerDuration: 100, action: 'on', id: 9 });
           m.reply(v1({ timers }));
@@ -423,6 +430,25 @@ describe('bulb timers', () => {
     b.m.reply(v1({ timers: [B] }));
     await b.d.getTimer();
     assert.equal(b.d.state.timer, null);
+  });
+
+  it('keeps and cancels an ESL100 timer in the captured response shape', async () => {
+    // Recorded from a real ESL100 in pyvesync.log (pyvesync commit a81423a).
+    const captured = { timerId: '1001', timerID: '1001', counterTimer: '3590', action: 'on', status: '1', uuid: 'u', resetTime: '3600' };
+    const { m, d } = await load('ESL100', v1({ ...ESL100, deviceStatus: 'off' }));
+    m.reply(v1({ timerID: '1001', conflictAwayIds: [], conflictScheduleIds: [], conflictTimerIds: [] }));
+    assert.equal(await d.setTimer(3600), true);
+    m.reply(v1({ timers: captured }));
+    assert.deepEqual((await d.refreshTimer())?.toJSON(), { id: 1001, timerDuration: 3590, action: 'on', timeRemaining: 3590, status: 'active' });
+    m.reply(v1(null));
+    assert.equal(await d.clearTimer(), true);
+    assert.equal(m.last.path, `${V1}timer/deleteTimer`);
+    assert.deepEqual(extra(m), { timerId: '1001', status: '1' });
+
+    // A timer set elsewhere, then gone.
+    m.reply(v1({ timers: { ...captured, counterTime: '3590' } }), v1({ timers: null }));
+    assert.equal((await d.refreshTimer())?.id, 1001);
+    assert.equal(await d.refreshTimer(), null);
   });
 });
 
@@ -637,8 +663,8 @@ describe('VeSyncBulbValcenoA19MC', () => {
   it('reads back every hue it sends', async () => {
     const { m, d } = await make();
     m.fallback = (c) => {
-      const { hue, saturation, value } = c.body!.payload.data;
-      return v2({ ...VAL, hue, saturation, value });
+      const { hue, saturation, brightness } = c.body!.payload.data;
+      return v2({ ...VAL, hue, saturation, brightness, value: brightness });
     };
     for (let hue = 0; hue <= 360; hue++) {
       assert.equal(await d.setHsv(hue, 50, 80), true);
@@ -692,13 +718,38 @@ describe('VeSyncBulbValcenoA19MC', () => {
     m.reply(v2({ ...VAL, hue: 5555, saturation: 5000, value: 100, brightness: 100 }));
     assert.equal(await d.setHsv(200, 50, 100), true);
     assert.equal(m.payload.method, 'setLightStatusV2');
-    assert.deepEqual(m.payload.data, { ...VAL_EMPTY, force: 1, colorMode: 'hsv', hue: 5555, saturation: 5000, value: 100 });
+    assert.deepEqual(m.payload.data, { ...VAL_EMPTY, force: 1, colorMode: 'hsv', hue: 5555, saturation: 5000, brightness: 100 });
     assert.deepEqual([d.isOn, d.state.brightness], [true, 100]);
     assert.deepEqual(d.state.hsv, { hue: 200, saturation: 50, value: 100 });
     await d.setHsv(360, 100, 0);
-    assert.deepEqual(m.payload.data, { ...VAL_EMPTY, force: 1, colorMode: 'hsv', hue: 10000, saturation: 10000, value: 0 });
+    assert.deepEqual(m.payload.data, { ...VAL_EMPTY, force: 1, colorMode: 'hsv', hue: 10000, saturation: 10000, brightness: 0 });
     await d.setRgb(0, 0, 255);
-    assert.deepEqual(m.payload.data, { ...VAL_EMPTY, force: 1, colorMode: 'hsv', hue: 6666, saturation: 10000, value: 100 });
+    assert.deepEqual(m.payload.data, { ...VAL_EMPTY, force: 1, colorMode: 'hsv', hue: 6666, saturation: 10000, brightness: 100 });
+  });
+
+  it('sends the HSV value as brightness and reads it back from value', async () => {
+    const { m, d } = await make({ brightness: 100, value: 100 });
+    // The bulb ignores `value` in a request and reports the brightness it took in both fields.
+    const bulb: Json = { ...VAL, brightness: 100, value: 100 };
+    m.fallback = (c) => {
+      for (const [k, v] of Object.entries(c.body!.payload.data)) if (v !== '' && k !== 'force' && k !== 'value') bulb[k] = v;
+      bulb.value = bulb.brightness;
+      return v2(bulb);
+    };
+    const cases: [() => Promise<boolean>, number][] = [
+      [() => d.setHsv(120, 100, 20), 20],
+      [() => d.setRgb(64, 0, 0), 25],
+      [() => d.setStatus({ colorHue: 200, colorSaturation: 50, colorValue: 40.7 }), 40],
+      [() => d.setHsv(0, 0, 0), 0],
+    ];
+    for (const [run, want] of cases) {
+      assert.equal(await run(), true);
+      assert.deepEqual([m.payload.data.brightness, m.payload.data.value], [want, '']);
+      assert.deepEqual([d.state.hsv!.value, d.state.brightness, d.level], [want, want, want]);
+    }
+    m.reply(v2({ ...VAL, brightness: 70, value: 55 }));
+    await d.setHsv(10, 10, 70);
+    assert.deepEqual([d.state.hsv!.value, d.state.brightness], [55, 70]);
   });
 
   it('builds brightness, white and combined commands', async () => {
@@ -714,7 +765,7 @@ describe('VeSyncBulbValcenoA19MC', () => {
       [() => d.setStatus({ colorMode: 'white', colorTemp: 500 }), white],
       [() => d.setStatus({ brightness: 30, colorTemp: 500 }), { ...VAL_EMPTY, brightness: 30 }],
       [() => d.setStatus({ brightness: 30, colorHue: 0, colorSaturation: 0, colorValue: 50 }),
-        { ...VAL_EMPTY, force: 1, colorMode: 'hsv', hue: 0, saturation: 0, value: 50 }],
+        { ...VAL_EMPTY, force: 1, colorMode: 'hsv', hue: 0, saturation: 0, brightness: 50 }],
     ];
     for (const [run, want] of cases) {
       assert.equal(await run(), true);

@@ -15,7 +15,7 @@ Regional variants of a listed model (same prefix before the last dash) are match
 | Core 600S | `Core600S`, `LAP-C601S-WUS`, `LAP-C601S-WUSR`, `LAP-C601S-WEU` | PM2.5, air quality, auto preference, child lock, display, filter life, timer | modes: sleep, manual, auto; fan levels 1-4; auto preferences: default, efficient, quiet |
 | LV-PUR131S (LV131S) | `LV-PUR131S` | air quality, display, filter life | modes: sleep, manual, auto; fan levels 1-3 |
 | LV-RH131S (LV131S) | `LV-RH131S-WM`, `LV-RH131S` | air quality, child lock, display, filter life | modes: sleep, manual, auto; fan levels 1-3 |
-| Vital 100S | `LAP-V102S-AASR`, `LAP-V102S-WUS`, `LAP-V102S-WEU`, `LAP-V102S-AUSR`, `LAP-V102S-WJP`, `LAP-V102S-AJPR`, `LAP-V102S-AEUR` | PM2.5, air quality, auto preference, child lock, display, filter life, timer | modes: sleep, manual, auto, pet; fan levels 1-4; auto preferences: default, efficient, quiet |
+| Vital 100S | `LAP-V102S-AASR`, `LAP-V102S-WUS`, `LAP-V102S-WEU`, `LAP-V102S-AUSR`, `LAP-V102S-WJP`, `LAP-V102S-AJPR`, `LAP-V102S-AEUR` | PM2.5, air quality, auto preference, child lock, display, filter life, light detection, timer | modes: sleep, manual, auto, pet; fan levels 1-4; auto preferences: default, efficient, quiet |
 | Vital 200S | `LAP-V201S-AASR`, `LAP-V201S-WJP`, `LAP-V201S-WEU`, `LAP-V201S-WUS`, `LAP-V201-AUSR`, `LAP-V201S-AUSR`, `LAP-V201S-AEUR` | PM2.5, air quality, auto preference, child lock, display, filter life, light detection, timer | modes: sleep, manual, auto, pet; fan levels 1-4; auto preferences: default, efficient, quiet |
 | Everest Air | `LAP-EL551S-AUS`, `LAP-EL551S-AEUR`, `LAP-EL551S-WEU`, `LAP-EL551S-WUS` | PM1, PM10, PM2.5, air quality, child lock, display, filter life, light detection, timer | modes: sleep, manual, auto, turbo; fan levels 1-3 |
 | Sprout Air Purifier (Sprout Air) | `LAP-B851S-WEU`, `LAP-B851S-WNA`, `LAP-B851S-AEUR`, `LAP-B851S-AUS`, `LAP-B851S-WUS`, `LAP-BAY-MAX01S` | CO2, PM1, PM10, PM2.5, VOC, air quality, auto preference, child lock, display, filter life, humidity, temperature, timer | modes: manual, auto; fan levels 1-4; auto preferences: default, efficient, quiet |
@@ -32,7 +32,7 @@ Regional variants of a listed model (same prefix before the last dash) are match
 | Classic 200S | `Classic200S` | auto stop, display, timer | modes: auto, manual; mist levels 1-9; target 30-80% |
 | Dual 200S | `Dual200S`, `LUH-D301S-WEU` | auto stop, display, timer | modes: auto, manual; mist levels 1-2; target 30-80% |
 | Dual 200S | `LUH-D301S-WUSR`, `LUH-D301S-WJP`, `LUH-D301S-KEUR` | RGB nightlight, auto stop, display, timer | modes: auto, manual; mist levels 1-2; target 30-80% |
-| LV600S | `LUH-A602S-WUSR`, `LUH-A602S-WUS`, `LUH-A602S-WEUR`, `LUH-A602S-WEU`, `LUH-A602S-WJP`, `LUH-A602S-WUSC` | auto stop, display, timer, warm mist | modes: auto, sleep, manual; mist levels 1-9; warm mist 0-3; target 40-80% |
+| LV600S | `LUH-A602S-WUSR`, `LUH-A602S-WUS`, `LUH-A602S-WEUR`, `LUH-A602S-WEU`, `LUH-A602S-WJP`, `LUH-A602S-WUSC` | display, timer, warm mist | modes: auto, sleep, manual; mist levels 1-9; warm mist 0-3; target 40-80% |
 | LV600S | `LUH-A603S-WUS` | display, timer, warm mist | modes: auto, sleep, manual; mist levels 1-9; warm mist 0-3; target 40-80% |
 | OasisMist 450S EU (OasisMist 4.5L) | `LUH-O451S-WEU` | RGB nightlight, auto stop, display, timer, warm mist | modes: auto, manual; mist levels 1-9; warm mist 0-3; target 40-80% |
 | OasisMist 450S (OasisMist 4.5L) | `LUH-O451S-WUS`, `LUH-O601S-WUS`, `LUH-O601S-KUS` | auto stop, display, timer, warm mist | modes: auto, sleep, manual; mist levels 1-9; warm mist 0-3; target 40-80% |
@@ -52,7 +52,7 @@ Regional variants of a listed model (same prefix before the last dash) are match
 
 | Product | Model codes | Capabilities | Details |
 | --- | --- | --- | --- |
-| Tower Fan (Classic 42-Inch Tower Fan) | `LTF-F422S-KEU`, `LTF-F422S-WUSR`, `LTF-F422S-WJP`, `LTF-F422S-WUS`, `LTF-F422_WJP` | display, mute, oscillation, temperature, timer | modes: normal, turbo, auto, sleep; fan levels 1-12 |
+| Tower Fan (Classic 42-Inch Tower Fan) | `LTF-F422S-KEU`, `LTF-F422S-WUSR`, `LTF-F422S-WJP`, `LTF-F422S-WUS`, `LTF-F422_WJP` | display, mute, oscillation, temperature | modes: normal, turbo, auto, sleep; fan levels 1-12 |
 | Pedestal Fan | `LPF-R432S-AEU`, `LPF-R432S-AUS` | horizontal oscillation, oscillation range, temperature, vertical oscillation | modes: normal, turbo, eco, sleep; fan levels 1-12 |
 
 ## Outlets and plugs

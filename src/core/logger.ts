@@ -1,3 +1,5 @@
+import { inspect } from 'node:util';
+
 export interface Logger {
   debug(message: string, ...args: unknown[]): void;
   info(message: string, ...args: unknown[]): void;
@@ -12,15 +14,22 @@ const SENSITIVE = new Set([
   'email', 'verifiedemail', 'tk', 'accountid', 'account_id', 'authkey', 'uuid', 'cid', 'cidlist', 'deviceid',
   'terminalid', 'nickname', 'macid', 'wifimac', 'username', 'pin', 'lockpincode',
   'verifyemail', 'devicecid', 'device_id', 'terminal_id', 'biz_token', 'mac_id', 'mac', 'authorization', 'cookie',
+  'btmac', 'selfsensormac', 'sensorid', 'wifiname',
 ]);
 
 const QUOTED_FIELD = /(["']?)([A-Za-z_]+)\1(\s*[:=]\s*)(["'])((?:(?!\4)[^\\]|\\.)+)\4/g;
 
-/** Replace sensitive values inside JSON-like text, e.g. `"token": "abc"`. */
+// A MAC address: six hex pairs joined by colons or by dashes. Bare hex is left alone because other ids look the same.
+const MAC_VALUE = /^[0-9a-f]{2}([:-])(?:[0-9a-f]{2}\1){4}[0-9a-f]{2}$/i;
+const QUOTED_MAC = /(["'])[0-9a-f]{2}([:-])(?:[0-9a-f]{2}\2){4}[0-9a-f]{2}\1/gi;
+
+/** Replace sensitive values and MAC addresses inside JSON-like text, e.g. `"token": "abc"`. */
 export function redactText(text: string, redact = true): string {
-  if (!redact || typeof text !== 'string' || !/[:=]/.test(text)) return text;
-  return text.replace(QUOTED_FIELD, (all, q1: string, key: string, sep: string, q2: string) =>
-    SENSITIVE.has(key.toLowerCase()) ? `${q1}${key}${q1}${sep}${q2}${REDACTED}${q2}` : all);
+  if (!redact || typeof text !== 'string' || !/[:=-]/.test(text)) return text;
+  return text
+    .replace(QUOTED_FIELD, (all, q1: string, key: string, sep: string, q2: string) =>
+      SENSITIVE.has(key.toLowerCase()) ? `${q1}${key}${q1}${sep}${q2}${REDACTED}${q2}` : all)
+    .replace(QUOTED_MAC, `$1${REDACTED}$1`);
 }
 
 export function redactValue(value: unknown, redact = true): unknown {
@@ -28,8 +37,9 @@ export function redactValue(value: unknown, redact = true): unknown {
   return REDACTED;
 }
 
-/** Deep copy with sensitive fields replaced. */
+/** Deep copy with sensitive fields and MAC addresses replaced. */
 export function redactData(value: unknown, redact = true, depth = 0): unknown {
+  if (redact && typeof value === 'string') return value.length === 17 && MAC_VALUE.test(value) ? REDACTED : value;
   if (!redact || value === null || typeof value !== 'object') return value;
   if (depth > 12) return '[depth]';
   if (value instanceof Error) return `${value.name}: ${value.message}`;
@@ -43,12 +53,26 @@ export function redactData(value: unknown, redact = true, depth = 0): unknown {
 
 export const silentLogger: Logger = { debug() {}, info() {}, warn() {}, error() {} };
 
+/** Render structured data in full on one line. `console` itself stops after two levels of nesting. */
+function render(arg: unknown): unknown {
+  if (arg === null || typeof arg !== 'object' || arg instanceof Error) return arg;
+  const proto: unknown = Object.getPrototypeOf(arg);
+  if (Array.isArray(arg) || proto === Object.prototype || proto === null) {
+    try {
+      return JSON.stringify(arg);
+    } catch {
+      // Circular or BigInt data, which only arrives here with redaction off.
+    }
+  }
+  return inspect(arg, { depth: null, breakLength: Infinity, compact: true, maxArrayLength: null, maxStringLength: null });
+}
+
 export function consoleLogger(debug = false): Logger {
   return {
-    debug: debug ? (m, ...a) => console.debug(`[tsvesync] ${m}`, ...a) : () => {},
-    info: (m, ...a) => console.info(`[tsvesync] ${m}`, ...a),
-    warn: (m, ...a) => console.warn(`[tsvesync] ${m}`, ...a),
-    error: (m, ...a) => console.error(`[tsvesync] ${m}`, ...a),
+    debug: debug ? (m, ...a) => console.debug(`[tsvesync] ${m}`, ...a.map(render)) : () => {},
+    info: (m, ...a) => console.info(`[tsvesync] ${m}`, ...a.map(render)),
+    warn: (m, ...a) => console.warn(`[tsvesync] ${m}`, ...a.map(render)),
+    error: (m, ...a) => console.error(`[tsvesync] ${m}`, ...a.map(render)),
   };
 }
 

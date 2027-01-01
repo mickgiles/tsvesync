@@ -148,7 +148,10 @@ function readsStatus(v2: boolean, step: Json): boolean {
     : parseModel(ClassicLVHumidResultSchema, resolveClassicAliases(raw)) !== null;
 }
 
-/** Rewrite state that mist level and display commands leave behind. Returns the reasons that applied. */
+/**
+ * Rewrite state that mist level and display commands leave behind, and the request that turns the
+ * VeSyncHumid1000S night light off through `setNightlightBrightness(0)`. Returns the reasons that applied.
+ */
 function rewriteSideEffects(trace: Json): string[] {
   const v2 = trace.className === 'VeSyncHumid1000S';
   const banded = trace.capabilities?.mistLevels?.length === 9;
@@ -166,13 +169,26 @@ function rewriteSideEffects(trace: Json): string[] {
       recorded[k] = v;
       delete fixed[k];
     }
+    const brightness = now('nightlightBrightness');
     Object.assign(recorded, step.state ?? {});
     step.state ??= {};
     const payload: Json = step.calls[0]?.body?.payload ?? {};
     const data: Json = payload.data ?? {};
     const ok = step.result === true && !step.error && step.calls.length > 0;
 
-    if (readsStatus(v2, step)) for (const k of Object.keys(fixed)) delete fixed[k];
+    if (readsStatus(v2, step)) {
+      for (const k of Object.keys(fixed)) {
+        if (k !== 'nightlightBrightness' || !isNil(innerOf(step.calls[0])!.nightLight)) delete fixed[k];
+      }
+    }
+    if (v2 && step.method === 'setNightlightBrightness' && payload.method === 'setLightStatus') {
+      if (data.nightLightSwitch === 0 && data.brightness === 0) {
+        const why = 'setNightlightBrightness(0) keeps the previous brightness on VeSyncHumid1000S';
+        data.brightness = brightness || 100;
+        reasons.add(why);
+        if (ok) fix('nightlightBrightness', data.brightness, why);
+      } else if (ok) delete fixed.nightlightBrightness;
+    }
     if (ok && step.method === 'setMistLevel') {
       const level: number = step.args[0];
       if (banded) fix('mistLevel', Math.ceil(level / 3), 'mistLevel keeps the coarse band after setMistLevel()');

@@ -106,9 +106,16 @@ export const ResultV1GetTimerList: Schema = { timers: opt('any') };
 
 /**
  * Resolve the `timers` union of a v1 timer list the way mashumaro does.
+ * A single object, the form the ESL100 answers with, becomes a one-item list.
  * Returns the list, 'other' for the counterTime shape, or null when absent or unrecognized.
  */
 export function parseTimerListV1(timers: unknown): TimerV1[] | 'other' | null {
+  if (isDict(timers)) {
+    // pyvesync's readers ignore a single object. Its union declares only `counterTimer` for one, so try that first.
+    const one = parseModel<TimerV1>(TimerItemV1, timers);
+    if (one) return [one];
+    return parseModel(TimeItemV1, timers) ? 'other' : null;
+  }
   if (!Array.isArray(timers)) return null;
   if (timers.length === 0) return [];
   const list = (item: Schema) => parseModel<{ timers: Json[] }>({ timers: [item] }, { timers });

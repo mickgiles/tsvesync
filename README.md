@@ -392,6 +392,10 @@ if (purifier.supports('display')) await purifier.turnOffDisplay();
 
 `state.airQualityLevel` runs from 1 (excellent) to 4 (poor).
 
+`state.fanLevel` is the level the fan runs at. Where `purifier.reportsFanSetLevel` is `true`, `state.fanSetLevel` separately holds the level chosen for manual mode, also while the purifier is in another mode or off. It is `false` on Core and 131 purifiers, where both fields hold the same level.
+
+A Vital 100S refuses display commands while light detection is on. Turn that off with `turnOffLightDetection()` first.
+
 ### Humidifier
 
 ```typescript
@@ -409,9 +413,13 @@ if (humidifier.supports('rgbNightlight')) await humidifier.setRgbNightlight(true
 
 A target humidity applies only in the modes listed in `humidifier.targetModes`. That is `'humidity'` on the Superior 6000S, whose `'auto'` mode picks its own target, `'auto'` and `'sleep'` on the Classic 300S, and `'auto'` on the other models. `setHumidity()` does not change the mode, and some models refuse it in other modes.
 
+`state.autoStopTargetReached` tells whether the unit has paused at its target. `humidifier.autoStopBand` describes where that happens, in percentage points from the target: `{ stop: 5, resume: -5 }` on the Classic 300S and Dual 200S, `{ stop: 0, resume: -5 }` on the LV600S and `{ stop: 0, resume: 0 }` elsewhere. With a 50% target, a Classic 300S stops at 55% and resumes at 45%. Use it to estimate the state while status reads lag. The LV600S always stops at its target and has no `autoStop` setting.
+
 Use `setMistLevel(level)` with a value from `humidifier.mistLevels`, and read the current level from `state.mistVirtualLevel`, which uses the same scale. `state.mistLevel` is the coarser band shown on the unit. On nine-level models it is 1 for levels 1-3, 2 for 4-6 and 3 for 7-9.
 
 What `setMistLevel()` does to the mode depends on the model. Some switch to manual, some refuse outside manual, and some keep their mode. Call `setManualMode()` first to be sure the level is used. The exception is the LV600S, where `humidifier.mistAdjustableInTargetMode` is `true`: there a level set inside the target mode applies and keeps that mode.
+
+`setNightlightBrightness(0)` turns the night light off. The OasisMist 1000S and Sprout keep the previous level in `state.nightlightBrightness`, so read `state.nightlightStatus` to tell whether the light is on.
 
 `setRgbNightlight()` raises brightness below `humidifier.rgbNightlightMinBrightness` (40) to that value.
 
@@ -440,6 +448,10 @@ if (fan.supports('oscillation')) await fan.turnOnOscillation();
 if (fan.supports('mute')) await fan.turnOnMute();
 if (fan.supports('oscillationRange')) await fan.setHorizontalOscillationRange({ left: 10, right: 80 });
 ```
+
+`setFanSpeed()` in turbo mode returns the fan to `'normal'`. In other modes `state.mode` keeps its value until the next `update()`, so call `setNormalMode()` first to be sure the level is used.
+
+Fans have no `timer` capability. Tower fans reject the timer commands inherited from pyvesync. To follow a timer started on a tower fan or in the VeSync app, call `update()` and then `refreshTimer()`. [docs/divergences/fan.md](docs/divergences/fan.md#tower-fan-timer) has the details and the requests an owner can try.
 
 ### Outlet
 
@@ -520,6 +532,8 @@ if (fryer.isDualChamber) {
 ```
 
 Times are in seconds. Temperatures are converted to the fryer's unit, rounded to the mode's step and checked against its range. By default a program waits until someone presses start on the fryer. Pass `readyStart: false` only if you intend to start heating immediately. An unrecognized option name makes the call return `false` without sending anything.
+
+`fryer.tempUnit` is `'c'` or `'f'`. It starts as the usual unit for the model and region, such as `'c'` on EU CS158 fryers, and follows the unit that `update()` reads. The CS137/CS158 reports its unit only while a program is active. If yours is set to the other unit, assign it with `fryer.tempUnit = 'c'` before starting a cook.
 
 ## Development
 

@@ -159,7 +159,8 @@ export class VeSyncESW10USA extends VeSyncOutlet {
   async getDetails(): Promise<void> {
     const r = this.bypassV2Model<DetailsESW10>('getDetails', await this.callBypassV2('getSwitch', { id: 0 }), ResultESW10Details);
     if (!r) {
-      this.log.warn(`${this.deviceName}: error getting details`);
+      // pyvesync warns here, which repeats for as long as the plug stays offline.
+      this.log.debug(`${this.deviceName}: error getting details`);
       this.state.connectionStatus = ConnectionStatus.OFFLINE;
       return;
     }

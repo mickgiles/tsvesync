@@ -103,7 +103,10 @@ export abstract class VeSyncFanBase extends VeSyncBaseToggleDevice<FanState, Fan
   async turnOnDisplay(): Promise<boolean> { return this.toggleDisplay(true); }
   async turnOffDisplay(): Promise<boolean> { return this.toggleDisplay(false); }
   async setMode(_mode: string): Promise<boolean> { return this.unsupported('setMode'); }
-  /** Set one of `fanLevels`. With no argument, steps to the next level and wraps around. */
+  /**
+   * Set one of `fanLevels`. With no argument, steps to the next level and wraps around.
+   * In turbo mode this returns the fan to 'normal'.
+   */
   async setFanSpeed(_speed?: number | null): Promise<boolean> { return this.unsupported('setFanSpeed'); }
   async setAutoMode(): Promise<boolean> {
     if (Object.hasOwn(this.modes, FanModes.AUTO)) {

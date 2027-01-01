@@ -3,14 +3,14 @@ import type { PurifierMap } from '../../core/deviceMap';
 import {
   NightlightModes, PurifierFeatures, PurifierModes, airQualityFromInt, airQualityFromString, airQualityLabel,
 } from '../../core/const';
-import { autoPreferencesConfirmed, modelSensors } from './core-capabilities';
+import { autoPreferencesConfirmed, hasUnlistedLightDetection, modelSensors } from './core-capabilities';
 import { fahrenheitToCelsius } from './core-temperature';
 
 export class PurifierState extends DeviceState {
   mode: string = PurifierModes.UNKNOWN;
   /** Current fan level. 0 while idle on some models. */
   fanLevel: number | null = null;
-  /** Fan level chosen for manual mode. */
+  /** Fan level chosen for manual mode. Equals `fanLevel` where `reportsFanSetLevel` is false. */
   fanSetLevel: number | null = null;
   /** Remaining filter life, percent. */
   filterLife: number | null = null;
@@ -109,7 +109,8 @@ export abstract class VeSyncPurifier extends VeSyncBaseToggleDevice<PurifierStat
       airQuality: this.supportsAirQuality,
       // Sprout Air has a night light but no command to control it.
       nightlight: this.supportsNightlight && this.nightlightModes.length > 0,
-      lightDetection: this.supportsLightDetection,
+      // Vital 100S has light detection although pyvesync does not list it.
+      lightDetection: this.supportsLightDetection || hasUnlistedLightDetection(this.config.setupEntry),
       // Core 200S lists auto preferences but has no auto mode.
       autoPreference: this.autoPreferences.length > 0 && this.modes.includes(PurifierModes.AUTO)
         && autoPreferencesConfirmed(this.config.setupEntry),
@@ -125,9 +126,16 @@ export abstract class VeSyncPurifier extends VeSyncBaseToggleDevice<PurifierStat
     };
   }
 
+  /**
+   * True when status reads report the level chosen for manual mode in `state.fanSetLevel`, separately from the
+   * running `state.fanLevel`. False on Core and 131 purifiers, where both fields hold the same level.
+   */
+  get reportsFanSetLevel(): boolean { return false; }
+
   get supportsAirQuality(): boolean { return this.features.includes(PurifierFeatures.AIR_QUALITY); }
   get supportsFanRotate(): boolean { return this.features.includes(PurifierFeatures.VENT_ANGLE); }
   get supportsNightlight(): boolean { return this.features.includes(PurifierFeatures.NIGHTLIGHT); }
+  /** pyvesync's feature flag. Prefer `supports('lightDetection')`, which also covers the Vital 100S. */
   get supportsLightDetection(): boolean { return this.features.includes(PurifierFeatures.LIGHT_DETECT); }
   get supportsBuzzer(): boolean { return this.features.includes(PurifierFeatures.BUZZER); }
   get supportsAutoClean(): boolean { return this.features.includes(PurifierFeatures.AUTO_CLEAN); }

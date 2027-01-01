@@ -1,5 +1,5 @@
 import { bypassHeaders, type DeviceDetails, type DeviceManager } from '../../core/base';
-import { AirFryer158Command, AirFryerChamber, AirFryerCookStatus, BYPASS_V1_PATH, ConnectionStatus } from '../../core/const';
+import { AirFryer158Command, AirFryerChamber, AirFryerCookStatus, BYPASS_V1_PATH, ConnectionStatus, TemperatureUnits } from '../../core/const';
 import type { AirFryerMap, AirFryerPresetRecipe } from '../../core/deviceMap';
 import { VeSyncError, parseErrorCode } from '../../core/errors';
 import { hasKey, isDict, parseModel, type Json } from '../../core/util';
@@ -9,6 +9,7 @@ import { FRYER_158_REQUEST_KEYS, Fryer158RequestModel, Fryer158Result } from './
 
 const S = AirFryerCookStatus;
 const CMD = AirFryer158Command;
+const EU_CONFIG_MODULE = 'WiFi_AirFryer_CS158-AF_EU';
 
 /**
  * Cosori CS137/CS158 (bypass V1). The API counts whole minutes, so times are truncated to the minute.
@@ -20,6 +21,8 @@ export class VeSyncAirFryer158 extends VeSyncFryer {
     if (!hasKey(AIRFRYER_PID_MAP, this.configModule)) {
       throw new VeSyncError(`Report this error as an issue - ${this.configModule} not found in PID map for ${this.deviceType}`);
     }
+    // The shared device map entry says Fahrenheit, and an idle fryer reports no unit. EU units cook in Celsius.
+    if (this.configModule === EU_CONFIG_MODULE) this.tempUnit = TemperatureUnits.CELSIUS;
   }
 
   override get capabilities(): Readonly<Record<string, boolean>> {

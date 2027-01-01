@@ -82,7 +82,8 @@ abstract class VeSyncBulbV1 extends VeSyncBulb {
 
 /** Etekcity ESL100 dimmable bulb. */
 export class VeSyncBulbESL100 extends VeSyncBulbV1 {
-  // pyvesync's reader for this model never worked, so either v1 timer shape is accepted.
+  // pyvesync's reader for this model never worked. Real bulbs answer with a single `counterTimer` object.
+  // Lists and the `counterTime` shape are accepted too.
   protected readonly timerShapes: readonly TimerShape[] = ['counterTimer', 'counterTime'];
   protected readonly clearMissingTimer = true;
 

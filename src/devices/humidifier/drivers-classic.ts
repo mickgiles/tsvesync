@@ -12,9 +12,10 @@ import {
   type ClassicLVHumidResult, type Levoit1000SResult, type RGBNightLight, type ResultV2GetTimer, type ResultV2GetTimerV2,
   type ResultV2SetTimer,
 } from './classic-models';
-import { RGB_MIN_BRIGHTNESS } from './model-behavior';
+import { RGB_MIN_BRIGHTNESS, autoStopFixedOf } from './model-behavior';
 
 const RGB_MODES: readonly string[] = Object.values(RGBNightlightMode);
+const DEFAULT_NIGHTLIGHT_BRIGHTNESS = 100;
 
 const toFlag = (on: boolean): number => (truthy(on) ? 1 : 0);
 
@@ -29,7 +30,8 @@ export class VeSyncHumid200300S extends VeSyncHumidifier {
       timer: true,
       display: true,
       childLock: false,
-      autoStop: this.hasFeature(HumidifierFeatures.AUTO_STOP),
+      // The LUH-A602S always stops at its target and has no such setting.
+      autoStop: this.hasFeature(HumidifierFeatures.AUTO_STOP) && !autoStopFixedOf(this.config),
       warmMist: this.supportsWarmMist,
       nightlight: this.supportsNightlight,
       // setNightlightBrightness() is gated on the night light feature.
@@ -395,12 +397,16 @@ export class VeSyncHumid1000S extends VeSyncHumid200300S {
     return true;
   }
 
+  /** Set brightness 1-100 and turn the light on. 0 turns it off and keeps the previous brightness. */
   override async setNightlightBrightness(brightness: number): Promise<boolean> {
     if (!this._checkNightlightBrightness(brightness)) return false;
-    const data = { brightness, nightLightSwitch: brightness > 0 ? 1 : 0 };
+    const on = brightness > 0;
+    // pyvesync sends brightness 0 to turn the light off, which this model ignores. Resend the last level, then full.
+    const sent = on ? brightness : this.state.nightlightBrightness || DEFAULT_NIGHTLIGHT_BRIGHTNESS;
+    const data = { brightness: sent, nightLightSwitch: on ? 1 : 0 };
     if (!(await this.commandV2('setNightlightBrightness', 'setLightStatus', data))) return false;
-    this.state.nightlightBrightness = brightness;
-    this.state.nightlightStatus = statusFromBool(brightness > 0);
+    this.state.nightlightBrightness = sent;
+    this.state.nightlightStatus = statusFromBool(on);
     return true;
   }
 

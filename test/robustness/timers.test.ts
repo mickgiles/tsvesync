@@ -74,6 +74,18 @@ for (const family of FAMILIES) {
             assert.equal(rig.m.calls.length, 0);
           });
         }
+        if (model.className === 'VeSyncTowerFan') {
+          c('passive-advance', 'advances a known timer from the status countdown without a request', async () => {
+            const rig = await loadedRaw(model);
+            rig.dev.state.timer = stale();
+            await poll(rig, 7990);
+            const t = await rig.dev.refreshTimer();
+            assert.deepEqual([t.id, t.timerDuration, t.timeRemaining], [77, 9000, 7990]);
+            await poll(rig, 500);
+            assert.equal((await rig.dev.refreshTimer()).timeRemaining, 500);
+            assert.equal(rig.m.calls.length, 0);
+          });
+        }
         continue;
       }
 

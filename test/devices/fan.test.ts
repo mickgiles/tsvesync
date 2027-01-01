@@ -75,7 +75,7 @@ describe('fans', () => {
 
   it('reports capabilities per model', () => {
     assert.deepEqual(m.device(TOWER).capabilities, {
-      timer: true, display: true, childLock: false, oscillation: true, oscillationRange: false,
+      timer: false, display: true, childLock: false, oscillation: true, oscillationRange: false,
       verticalOscillation: false, horizontalOscillation: false, mute: true, temperature: true,
     });
     assert.deepEqual(m.device(PEDESTAL).capabilities, {
@@ -102,6 +102,45 @@ describe('fans', () => {
         dev.state.fanLevel = 0;
         await sends(dev.setFanSpeed(), 'setLevel', level(1));
         assert.equal(dev.state.fanLevel, 1);
+      });
+
+      it('leaves turbo for normal mode after an accepted speed change', async () => {
+        const dev = await ready({ workMode: 'turbo', fanSpeedLevel: 12 });
+        assert.equal(dev.state.mode, 'turbo');
+        await sends(dev.setFanSpeed(3), 'setLevel', level(3));
+        assert.deepEqual([dev.state.mode, dev.state.fanLevel], ['normal', 3]);
+
+        await sends(dev.setTurboMode(), modeMethod, { workMode: 'turbo' });
+        await sends(dev.setFanSpeed(), 'setLevel', level(4));
+        assert.deepEqual([dev.state.mode, dev.state.fanLevel], ['normal', 4]);
+
+          await poll(dev, { ...status, workMode: 'turbo', fanSpeedLevel: 12 });
+        assert.equal(dev.state.mode, 'turbo');
+        await sends(dev.setFanSpeed(12), 'setLevel', level(12));
+        assert.equal(dev.state.mode, 'normal');
+      });
+
+      it('stays in turbo when a speed change fails', async () => {
+        const dev = await ready({ workMode: 'turbo', fanSpeedLevel: 12 });
+        assert.equal(await dev.setFanSpeed(13), false);
+        assert.equal(m.calls.length, 0);
+        m.reply(REJECTED);
+        assert.equal(await dev.setFanSpeed(3), false);
+        m.reply({ code: -16906000, msg: 'request too frequent' });
+        await assert.rejects(dev.setFanSpeed(3), VeSyncRateLimitError);
+        assert.deepEqual([dev.state.mode, dev.state.fanLevel], ['turbo', 12]);
+      });
+
+      it('leaves every other mode alone after a speed change', async () => {
+        const dev = m.device<VeSyncFanBase>(type);
+        assert.equal(await dev.setFanSpeed(2), true);
+        assert.equal(dev.state.mode, null);
+        for (const [mode, wire] of Object.entries(dev.modes)) {
+          if (mode === 'turbo') continue;
+          await poll(dev, { ...status, workMode: wire });
+          assert.equal(await dev.setFanSpeed(2), true);
+          assert.equal(dev.state.mode, mode);
+        }
       });
 
       it('rejects invalid levels and modes without a request', async () => {
@@ -256,6 +295,109 @@ describe('VeSyncTowerFan', () => {
     m.calls = [];
     assert.equal(await dev.setTimer(100, 'toggle'), false);
     assert.equal(m.calls.length, 0);
+  });
+
+  it('offers no timer control but still sends the upstream requests', async () => {
+    for (const type of [TOWER, 'LTF-F422S-KEU', 'LTF-F422S-WUSR', 'LTF-F422S-WJP', 'LTF-F422_WJP', 'LTF-F422S-WEU']) {
+      const d = m.device(type);
+      assert.equal(d.supportsTimer, false, type);
+      assert.equal(d.supports('timer'), false, type);
+    }
+    // How a real LTF-F422S answers a method it does not have.
+    const unknown = { traceId: '1', code: 0, msg: 'request success', result: { traceId: '1', code: -1 } };
+    const dev = await tower();
+    m.fallback = unknown;
+    assert.equal(await dev.setTimer(3600), false);
+    assert.deepEqual(m.payload, { method: 'setTimer', source: 'APP', data: { action: 'off', total: 3600 } });
+    assert.equal(dev.lastResponse?.code, -1);
+    assert.equal(dev.state.timer, null);
+
+    await poll(dev, { ...TOWER_STATUS, timerRemain: 1800 });
+    const t = await dev.refreshTimer();
+    assert.equal(t?.timeRemaining, 1800);
+    assert.equal(m.calls.length, 0);
+    assert.equal(await dev.clearTimer(), false);
+    assert.deepEqual(m.payload, { method: 'clearTimer', source: 'APP', data: { id: 1 } });
+    assert.equal(await dev.getTimer(), null);
+    assert.deepEqual(m.payload, { method: 'getTimer', source: 'APP', data: {} });
+    assert.equal(dev.state.timer, t);
+  });
+
+  describe('refreshTimer()', () => {
+    const at = (seconds: number) => { clock.now = () => 1_800_000_000 + seconds; };
+    const read = async (dev: VeSyncTowerFan, timerRemain: number, extra: Json = {}) => {
+      assert.equal(await poll(dev, { ...TOWER_STATUS, timerRemain, ...extra }), true);
+      const t = await dev.refreshTimer();
+      assert.equal(dev.state.timer, t);
+      assert.equal(m.calls.length, 0, 'refreshTimer() sent a request');
+      return t?.toJSON() ?? null;
+    };
+    const timer = (timerDuration: number, timeRemaining: number, action = 'off', id = 1) =>
+      ({ id, timerDuration, action, timeRemaining, status: 'active' });
+
+    it('finds, advances and clears the countdown in the status', async () => {
+      const dev = m.device<VeSyncTowerFan>(TOWER);
+      assert.equal(await dev.refreshTimer(), null);
+      assert.equal(await read(dev, 0), null);
+      assert.deepEqual(await read(dev, 1800), timer(1800, 1800));
+      at(120);
+      assert.deepEqual(await read(dev, 1678), timer(1800, 1678));
+      at(240);
+      assert.deepEqual(await read(dev, 1560), timer(1800, 1560));
+      at(300);
+      assert.deepEqual((await dev.refreshTimer())?.toJSON(), timer(1800, 1500));
+      at(360);
+      assert.equal(await read(dev, 0), null);
+      assert.equal(await read(dev, -1), null);
+    });
+
+    it('keeps the id and action of a known timer', async () => {
+      const dev = await tower();
+      m.reply(v2({ id: 7 }));
+      await sends(dev.setTimer(3600, 'on'), 'setTimer', { action: 'on', total: 3600 });
+      // The zero countdown read before setTimer() is out of date.
+      assert.deepEqual((await dev.refreshTimer())?.toJSON(), timer(3600, 3600, 'on', 7));
+      at(120);
+      assert.deepEqual(await read(dev, 3480), timer(3600, 3480, 'on', 7));
+      await sends(dev.clearTimer(), 'clearTimer', { id: 7 });
+      assert.equal(await dev.refreshTimer(), null);
+    });
+
+    it('replaces a known timer with a different countdown', async () => {
+      const dev = await tower({ timerRemain: 600 });
+      await dev.refreshTimer();
+      assert.deepEqual(await read(dev, 3600), timer(3600, 3600));
+      assert.deepEqual(await read(dev, 900, { powerSwitch: 0 }), timer(900, 900, 'on'));
+    });
+
+    it('applies the countdown however late it is called', async () => {
+      const dev = await tower({ timerRemain: 1800 });
+      await dev.refreshTimer();
+      at(120);
+      await poll(dev, { ...TOWER_STATUS, timerRemain: 1680 });
+      at(300);
+      assert.deepEqual((await dev.refreshTimer())?.toJSON(), timer(1800, 1500));
+      await poll(dev, { ...TOWER_STATUS, timerRemain: 0 });
+      assert.ok(dev.state.timer, 'update() alone keeps the timer, as pyvesync does');
+      at(600);
+      assert.equal(await dev.refreshTimer(), null);
+      assert.equal(m.calls.length, 0);
+    });
+
+    it('keeps a running timer when the status read fails and drops an expired one', async () => {
+      const dev = await tower({ timerRemain: 300 });
+      const t = await dev.refreshTimer();
+      m.reply(REJECTED);
+      assert.equal(await dev.update(), false);
+      const saved = dev.lastResponse;
+      m.calls = [];
+      assert.equal(await dev.refreshTimer(), t);
+      assert.equal(dev.lastResponse, saved);
+      at(300);
+      assert.equal(await dev.refreshTimer(), null);
+      assert.equal(dev.state.timer, null);
+      assert.equal(m.calls.length, 0);
+    });
   });
 
   it('refuses pedestal-only controls', async () => {

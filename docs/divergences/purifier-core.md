@@ -41,6 +41,15 @@ translated into the V2 shape. `test/devices/purifier-core.test.ts` covers the re
 - **Manual level on `VeSyncAirBypass`.** pyvesync sends `fan_level or 1`, so any other level outside
   `fan_levels` makes `set_mode('manual')` fail. Here every level outside `fanLevels` falls back to the lowest
   level, as 0 already did. Valid levels are sent unchanged. No recorded contract trace is affected.
+- **`state.fanSetLevel` on `VeSyncAirBypass`.** pyvesync fills it with `result.levelNew or 0`. `levelNew` is a
+  field of the LV-PUR131S status. Core purifiers report only `level`: none of about 50 Core responses collected
+  from upstream issues and logs has `levelNew`, among them pyvesync issues #133, #380, #521 and #632, and
+  neither do the three Core units in `test/fixtures/live/account.json` or pyvesync's own Core fixtures. So in
+  pyvesync the field is 0 after every status read, even right after `set_fan_speed()` stored a level there. Here
+  `state.fanSetLevel` falls back to `level` when `levelNew` is absent or 0, which matches what pyvesync does on
+  the LV-PUR131S and LV-RH131S. A nonzero `levelNew` is still used. Every Core contract trace with a successful
+  status read is rewritten through the `correct` hook, changing only this state key. The `statusVariants` traces
+  add `levelNew` and run unchanged.
 - **Power state after Core timer commands.** pyvesync's `VeSyncAirBypass` sets `device_status` to on after
   `get_timer()`, `set_timer()` and `clear_timer()`, although these requests only read, add or delete a
   countdown. Arming a timer on a purifier that is off then showed it as on. Here `state.deviceStatus` is left
@@ -91,6 +100,20 @@ translated into the V2 shape. `test/devices/purifier-core.test.ts` covers the re
   list (`default`, `efficient`, `quiet`). pyvesync PR #687 notes that the Everest Air request was never captured.
   `autoPreferences` and `setAutoPreference()` on Everest Air behave as in pyvesync, so no contract trace is
   affected. `resetFilter` follows pyvesync's `reset_filter` feature flag.
+- `capabilities.lightDetection` is `true` on the Vital 100S (LAP-V102S), although pyvesync's feature list leaves
+  out `light_detect` for it. pyvesync first added the light detection commands for this model (commit `8921e4a`,
+  June 2023). In pyvesync issue #181 the owner who supplied the captures described the feature and confirmed that
+  the command worked. The flag arrived with the 3.0 refactor and was given to the Vital 200S and Everest Air
+  only. Real units report the setting enabled in pyvesync issue #344 (US) and homebridge-tsvesync issue #11 (EU),
+  and tuct/levoit exposes a Light Detect switch for this model. The control matters because a Vital 100S refuses
+  `setDisplay` with 11017000 while light detection is on, and accepts it again once that is off (pyvesync PR
+  #351; AspireOne/vital-100s `backend/VESYNC.md`, tested on a LAP-V102S-WEU). `supportsLightDetection` and
+  `features` keep pyvesync's value, and `toggleLightDetection()` and `toggleDisplay()` send the same requests,
+  so no contract trace is affected.
+- `reportsFanSetLevel` tells consumers whether a status read reports the level chosen for manual mode
+  separately from the running level. It is `true` on `VeSyncAirBaseV2` and its subclasses, which read
+  `manualSpeedLevel` into `state.fanSetLevel` and `fanSpeedLevel` into `state.fanLevel`. It is `false` on the
+  Core and 131 purifiers, where both fields hold the same level.
 - `statusLagSeconds` is `200` on `VeSyncAirBypass` and all its subclasses, which covers the Core series, and `0`
   on the LV-PUR131S and LV-RH131S. It tells consumers how long a status read can lag behind a command. The VeSync
   cloud answers `getPurifierStatus` from a copy that a command does not refresh: Home Assistant issue #192578

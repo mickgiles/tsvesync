@@ -310,6 +310,15 @@ describe('switch timers', () => {
         assert.equal(d.state.timer, null);
       });
 
+      it('reads a single timer object', async () => {
+        const { m, d } = await load(type, details);
+        m.reply(v1({ timers: { timerId: '77', ...item, uuid: 'u' } }));
+        assert.equal(await d.getTimer(), null);
+        assert.deepEqual(d.state.timer!.toJSON(), { id: 77, timerDuration: 600, action: 'off', timeRemaining: 600, status: 'active' });
+        assert.equal(await d.clearTimer(), true);
+        assertSent(m, 'timer/deleteTimer', { timerId: '77', ...more }, 'deleteTimer');
+      });
+
       it('defaults the action to on while off and stores whole seconds', async () => {
         const { m, d } = await load(type, { ...details, deviceStatus: 'off' });
         m.reply(v1({ timerID: 5 }), v1({ timerID: '6' }));
@@ -337,7 +346,7 @@ describe('switch timers', () => {
       it('keeps the known timer when a read yields nothing usable', async () => {
         const { m, d } = await load(type, details);
         d.state.timer = new Timer({ timerDuration: 100, action: 'on', id: 9 });
-        const lists = [[], null, undefined, [{}], B, [other], [{ ...item, timerID: 'abc' }]];
+        const lists = [[], null, undefined, [{}], {}, other, [other], [{ ...item, timerID: 'abc' }], { ...item, timerID: 'abc' }];
         for (const reply of [REJECT, null, ...lists.map((timers) => v1({ timers }))]) {
           m.reply(reply);
           assert.equal(await d.getTimer(), null);
@@ -346,4 +355,10 @@ describe('switch timers', () => {
       });
     });
   }
+
+  it('reads a single object with both keys as counterTimer', async () => {
+    const { m, d } = await load('ESWL01', WALL);
+    m.reply(v1({ timers: { ...B, counterTime: '500', uuid: 'u' } }));
+    assert.equal((await d.refreshTimer())?.timerDuration, 600);
+  });
 });

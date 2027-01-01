@@ -6,7 +6,7 @@ import { VeSyncRateLimitError } from '../../src/core/errors';
 import { silentLogger } from '../../src/core/logger';
 import { Timer } from '../../src/core/timer';
 import { clock, type Json } from '../../src/core/util';
-import { HumidifierState, VeSyncHumidifier } from '../../src/devices/humidifier/base';
+import { HumidifierState, VeSyncHumidifier, type AutoStopBand } from '../../src/devices/humidifier/base';
 import { VeSyncHumid1000S, VeSyncHumid200300S, VeSyncHumid200S, drivers } from '../../src/devices/humidifier/drivers-classic';
 import { MockManager, v2 } from '../helpers/mock';
 
@@ -237,12 +237,12 @@ describe('VeSyncHumidifier base', () => {
 const ALL_CAPS = ['timer', 'display', 'childLock', 'autoStop', 'warmMist', 'nightlight', 'nightlightBrightness',
   'rgbNightlight', 'dryingMode', 'filterLife', 'temperature'];
 const LIGHT = ['nightlight', 'nightlightBrightness'];
-const MODELS: { types: string[]; cls: unknown; caps: string[]; modes: string[]; maxMist: number; minTarget: number }[] = [
+const MODELS: { types: string[]; cls: unknown; caps: string[]; modes: string[]; maxMist: number; minTarget: number; noAutoStop?: boolean }[] = [
   { types: ['Classic300S', 'LUH-A601S-WUSB', 'LUH-A601S-AUSW'], cls: VeSyncHumid200300S, caps: LIGHT, modes: ['auto', 'sleep', 'manual'], maxMist: 9, minTarget: 30 },
   { types: ['Classic200S'], cls: VeSyncHumid200S, caps: [], modes: ['auto', 'manual'], maxMist: 9, minTarget: 30 },
   { types: ['Dual200S', 'LUH-D301S-WEU'], cls: VeSyncHumid200300S, caps: [], modes: ['auto', 'manual'], maxMist: 2, minTarget: 30 },
   { types: ['LUH-D301S-WUSR', 'LUH-D301S-WJP', 'LUH-D301S-KEUR'], cls: VeSyncHumid200300S, caps: ['rgbNightlight'], modes: ['auto', 'manual'], maxMist: 2, minTarget: 30 },
-  { types: ['WUSR', 'WUS', 'WEUR', 'WEU', 'WJP', 'WUSC'].map((r) => `LUH-A602S-${r}`), cls: VeSyncHumid200300S, caps: ['warmMist'], modes: ['auto', 'sleep', 'manual'], maxMist: 9, minTarget: 40 },
+  { types: ['WUSR', 'WUS', 'WEUR', 'WEU', 'WJP', 'WUSC'].map((r) => `LUH-A602S-${r}`), cls: VeSyncHumid200300S, caps: ['warmMist'], modes: ['auto', 'sleep', 'manual'], maxMist: 9, minTarget: 40, noAutoStop: true },
   { types: ['LUH-O451S-WEU'], cls: VeSyncHumid200300S, caps: ['warmMist', 'rgbNightlight'], modes: ['auto', 'manual'], maxMist: 9, minTarget: 40 },
   { types: ['LUH-O451S-WUS', 'LUH-O601S-WUS', 'LUH-O601S-KUS'], cls: VeSyncHumid200300S, caps: ['warmMist'], modes: ['auto', 'sleep', 'manual'], maxMist: 9, minTarget: 40 },
   { types: ['LUH-O451S-WUSR'], cls: VeSyncHumid200300S, caps: ['warmMist'], modes: ['auto', 'manual'], maxMist: 9, minTarget: 40 },
@@ -260,7 +260,7 @@ describe('registration and capabilities', () => {
 
   for (const model of MODELS) {
     it(`${model.types[0]} capabilities match what the driver accepts`, async () => {
-      const on = ['timer', 'display', 'autoStop', ...model.caps];
+      const on = ['timer', 'display', ...(model.noAutoStop ? [] : ['autoStop']), ...model.caps];
       for (const type of model.types) {
         const d = make(type);
         assert.equal(d.constructor, model.cls);
@@ -277,10 +277,30 @@ describe('registration and capabilities', () => {
         ['nightlight', () => d.toggleNightlight(true)], ['nightlightBrightness', () => d.setNightlightBrightness(50)],
         ['rgbNightlight', () => d.setRgbNightlight(true)], ['dryingMode', () => d.toggleDryingMode(true)],
       ];
-      for (const [cap, run] of probes) assert.equal(await run(), d.supports(cap), cap);
+      // The LUH-A602S still sends pyvesync's auto stop request.
+      for (const [cap, run] of probes) assert.equal(await run(), d.supports(cap) || (cap === 'autoStop' && model.noAutoStop === true), cap);
       assert.ok(m.calls.every((c) => c.method === 'post'));
     });
   }
+
+  it('reports no auto stop setting on the LUH-A602S and keeps its status and command', async () => {
+    assert.ok(configOf('LUH-A602S-WUS').features.includes('auto_stop'));
+    // Captured from an LUH-A602S-WUS (homebridge-levoit-humidifiers #13): the configuration has no `automatic_stop`.
+    const d = await load('LUH-A602S-WUS', {
+      enabled: false, mist_virtual_level: 5, mist_level: 2, mode: 'manual', water_lacks: true, water_tank_lifted: false,
+      humidity: 30, humidity_high: false, display: false, warm_enabled: false, warm_level: 0, automatic_stop_reach_target: true,
+      configuration: { auto_target_humidity: 40, display: true }, extension: { schedule_count: 0, timer_remain: 0 },
+    });
+    assert.equal(d.supports('autoStop'), false);
+    assert.deepEqual([d.state.automaticStop, d.state.autoStopTargetReached, d.state.targetHumidity], [false, true, 40]);
+    assert.equal(await d.turnOnAutomaticStop(), true);
+    assert.deepEqual(sent(), ['setAutomaticStop', { enabled: true }]);
+    assert.equal(d.state.automaticStop, true);
+    assert.equal(d.supports('autoStop'), false);
+    // Other models on the same driver, including later ones, follow the feature list.
+    assert.equal(custom('LUH-A602S-WUS', { setupEntry: 'NEW' }).supports('autoStop'), true);
+    assert.equal(make('LUH-O451S-WUS').supports('autoStop'), true);
+  });
 
   it('does not advertise brightness control without a night light', () => {
     const d = custom('Classic300S', { features: ['nightlight_brightness'] });
@@ -600,7 +620,7 @@ for (const [type, status] of [['Classic300S', CLASSIC], ['LUH-M101S-WEUR', OASIS
       assert.equal(await d.setNightlightBrightness(100), true);
       assert.equal(d.state.nightlightStatus, 'on');
       assert.equal(await d.setNightlightBrightness(0), true);
-      assert.deepEqual([d.state.nightlightBrightness, d.state.nightlightStatus], [0, 'off']);
+      assert.deepEqual([d.state.nightlightBrightness, d.state.nightlightStatus], [type === 'Classic300S' ? 0 : 100, 'off']);
     });
 
     it('refuses warm mist and RGB commands', async () => {
@@ -634,10 +654,41 @@ describe('model-specific command details', () => {
     }
   });
 
-  it('sends nightLightSwitch 0 with zero brightness on the 1000S', async () => {
-    const d = make('LUH-M101S-WEUR');
-    await d.setNightlightBrightness(0);
-    assert.deepEqual(sent(), ['setLightStatus', { brightness: 0, nightLightSwitch: 0 }]);
+  it('turns the 1000S night light off with zero brightness and keeps the last level', async () => {
+    const light = (d: Dev) => [d.state.nightlightBrightness, d.state.nightlightStatus];
+    const off = (brightness: number) => ['setLightStatus', { brightness, nightLightSwitch: 0 }];
+
+    const d = await load('LUH-M101S-WEUR', { ...OASIS, nightLight: { nightLightSwitch: 1, brightness: 59 } });
+    m.reply(REJECTED);
+    assert.equal(await d.setNightlightBrightness(0), false);
+    assert.deepEqual(sent(), off(59));
+    assert.deepEqual(light(d), [59, 'on']);
+    assert.equal(await d.setNightlightBrightness(0), true);
+    assert.deepEqual(sent(), off(59));
+    assert.deepEqual(light(d), [59, 'off']);
+
+    assert.equal(await d.setNightlightBrightness(1), true);
+    assert.deepEqual(sent(), ['setLightStatus', { brightness: 1, nightLightSwitch: 1 }]);
+    assert.equal(await d.setNightlightBrightness(0), true);
+    assert.deepEqual(sent(), off(1));
+    assert.deepEqual(light(d), [1, 'off']);
+
+    // Full brightness stands in when no level is known.
+    for (const unread of [make('LUH-M101S-WEUR'), await load('LUH-M101S-WEUR', { ...OASIS, nightLight: { nightLightSwitch: 0, brightness: 0 } })]) {
+      const before = light(unread);
+      m.reply(REJECTED);
+      assert.equal(await unread.setNightlightBrightness(0), false);
+      assert.deepEqual(light(unread), before);
+      assert.equal(await unread.setNightlightBrightness(0), true);
+      assert.deepEqual(sent(), off(100));
+      assert.deepEqual(light(unread), [100, 'off']);
+    }
+
+    // The Classic 300S still sends and stores 0.
+    const classic = await load('Classic300S', { ...CLASSIC, night_light_brightness: 60 });
+    assert.equal(await classic.setNightlightBrightness(0), true);
+    assert.deepEqual(sent(), ['setNightLightBrightness', { night_light_brightness: 0 }]);
+    assert.deepEqual(light(classic), [0, 'off']);
   });
 
   it('leaves power state alone after a classic mist change', async () => {
@@ -726,6 +777,33 @@ describe('model-specific command details', () => {
     const d = await load('LUH-A602S-WUS', { ...CLASSIC, mode: 'humidity' });
     assert.equal(await d.setMistLevel(9), true);
     assert.deepEqual([d.state.mode, d.state.mistVirtualLevel], ['auto', 9]);
+  });
+
+  it('gives the offsets from the target at which each model stops and resumes', async () => {
+    const around: AutoStopBand = { stop: 5, resume: -5 };
+    const bands: Record<string, AutoStopBand> = {
+      Classic300S: around, Dual200S: around, 'LUH-D301S-WUSR': around, 'LUH-A602S-WUSR': { stop: 0, resume: -5 },
+    };
+    for (const { types } of MODELS) {
+      for (const type of types) {
+        const { autoStopBand } = make(type);
+        assert.deepEqual(autoStopBand, bands[types[0]] ?? { stop: 0, resume: 0 }, type);
+        assert.ok(Object.isFrozen(autoStopBand), type);
+      }
+    }
+    for (const setupEntry of ['NEW', 'toString']) assert.deepEqual(custom('Classic300S', { setupEntry }).autoStopBand, { stop: 0, resume: 0 });
+    assert.deepEqual(bare().autoStopBand, around);
+
+    // The band is informational. The reported flag is kept as is, here a Dual 200S paused below its target (pyvesync #95).
+    const d = await load('Dual200S', {
+      ...CLASSIC, mode: 'auto', humidity: 54, automatic_stop_reach_target: true,
+      configuration: { auto_target_humidity: 58, display: false, automatic_stop: true },
+    });
+    assert.equal(d.state.autoStopTargetReached, true);
+    assert.equal(await d.setHumidity(80), true);
+    assert.equal(d.state.autoStopTargetReached, true);
+    assert.equal(await refresh(d, { ...CLASSIC, mode: 'auto', humidity: 90, configuration: { auto_target_humidity: 40, display: true, automatic_stop: true } }), true);
+    assert.equal(d.state.autoStopTargetReached, false);
   });
 
   it('exposes the lowest RGB night light brightness', async () => {

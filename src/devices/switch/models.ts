@@ -1,5 +1,5 @@
 import type { RGB } from '../../core/colors';
-import { nullable, opt, parseModel, type Json, type Schema } from '../../core/util';
+import { isDict, nullable, opt, parseModel, type Json, type Schema } from '../../core/util';
 
 // Response schemas mirroring pyvesync's switch_models.py and the v1 timer models in bypass_models.py.
 
@@ -50,13 +50,20 @@ export interface TimerV1 { shape: TimerShape; timerID: string; seconds: string; 
 
 /**
  * Resolve the `timers` union of a v1 timer list in mashumaro's order.
+ * A single object, the form the ESL100 answers with, becomes a one-item list.
  * Returns an empty list when absent or unrecognized.
  */
 export function parseTimerListV1(timers: unknown): TimerV1[] {
-  if (!Array.isArray(timers) || timers.length === 0) return [];
   const shapes: [TimerShape, Schema][] = [['counterTime', TimeItemV1], ['counterTimer', TimerItemV1]];
+  let items = timers;
+  if (isDict(timers)) {
+    // pyvesync's readers ignore a single object. Its union declares only `counterTimer` for one, so try that first.
+    items = [timers];
+    shapes.reverse();
+  }
+  if (!Array.isArray(items) || items.length === 0) return [];
   for (const [shape, item] of shapes) {
-    const list = parseModel<{ timers: Json[] }>({ timers: [item] }, { timers });
+    const list = parseModel<{ timers: Json[] }>({ timers: [item] }, { timers: items });
     if (list) return list.timers.map((t) => ({ shape, timerID: t.timerID, seconds: t[shape], action: t.action }));
   }
   return [];

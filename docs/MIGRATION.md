@@ -190,6 +190,7 @@ Class: `VeSyncPurifier`. Collection: `devices.airPurifiers`.
 | --- | --- |
 | `mode` | `state.mode` (`'unknown'` before the first read) |
 | `speed` | `state.fanLevel`. `state.fanSetLevel` is the level chosen for manual mode. |
+| none | `reportsFanSetLevel`, `true` where `state.fanSetLevel` is reported separately. It is `false` on Core and 131 purifiers, where `state.fanSetLevel` equals `state.fanLevel`. |
 | `filterLife` | `state.filterLife` |
 | `screenStatus` | `state.displayStatus`, or `state.displaySetStatus` for the setting |
 | `childLock` | `state.childLock` |
@@ -260,6 +261,7 @@ Two 1.x getters had misleading meanings. Check these first:
 | none | `targetMinmax` (`[min, max]`) |
 | none | `targetModes`, the modes in which a target humidity applies |
 | none | `mistAdjustableInTargetMode`, `true` where a mist level can be chosen inside those modes (LV600S) |
+| none | `autoStopBand`, the `{ stop, resume }` offsets from the target at which the unit stops and resumes misting |
 | `setMistLevel(level)`, `changeFanSpeed(level)` | `setMistLevel(level)` |
 | `setMode()`, `setAutoMode()`, `setManualMode()`, `setHumidity()` | Unchanged |
 | `setDisplay(on)` | `toggleDisplay(on)` |
@@ -286,7 +288,7 @@ Other changes:
 
 - Modes, mist levels and target ranges are per model. LV600S and OasisMist models accept 40-80%. Classic 200S accepts levels 1-9 and Dual 200S levels 1-2.
 - `state.mistLevel` keeps pyvesync's meaning. On nine-level models it is 1 for levels 1-3, 2 for 4-6 and 3 for 7-9. Code that used `mistLevel` from 1.x `VeSyncHumid200300S` or `VeSyncHumid1000S` needs `state.mistVirtualLevel`.
-- LV600S reports its humidity mode as `'auto'`.
+- LV600S reports its humidity mode as `'auto'`. It always stops at its target, so `supports('autoStop')` is `false`.
 - Before `setHumidity()`, select a mode from `targetModes`. On the Superior 6000S that is `'humidity'`, so `setAutoMode()` is the wrong choice there.
 - Commands no longer re-read the status, as some did in 1.x. `setMistLevel()` records the switch to manual only on the Classic 300S and Dual 200S. On other models call `setManualMode()` first. `state.displayStatus` follows power and mode changes on the next read.
 - Warm mist and RGB night light control are now available on models that have them. In 1.x no discovered device used `VeSyncWarmHumidifier`. `rgbNightlightMinBrightness` gives the lowest RGB brightness.
@@ -327,21 +329,23 @@ Class: `VeSyncFanBase`. Driver: `VeSyncTowerFan`. Collection: `devices.fans`.
 | `muteState` | `state.muteStatus` |
 | `sleepPreference` | `state.sleepPreferenceType` and the other `state.sleep*` fields |
 | `humidity`, `thermalComfort` | Same names on `state`, always `null` |
-| `timerRemaining` | `state.timer?.timeRemaining ?? 0` |
+| `timerRemaining` | `state.timer?.timeRemaining ?? 0`, after `refreshTimer()` |
 | `temperatureDiagnostics`, `scheduleCount`, `errorCode` | Removed |
 | `getSupportedModes()` | `Object.keys(modes)` |
 | `setMode(mode)`, `mode_toggle(mode)` | `setMode(mode)` |
 | `setMode('advancedSleep')`, `setMode('manual')`, `setMode('off')` | `setMode('sleep')`, `setMode('normal')`, `turnOff()` |
 | `normal_mode()`, `manual_mode()`, `sleep_mode()`, `advanced_sleep_mode()` | `setNormalMode()`, `setManualMode()`, `setSleepMode()`, `setAdvancedSleepMode()` |
-| `changeFanSpeed(speed)` | `setFanSpeed(speed)` |
+| `changeFanSpeed(speed)` | `setFanSpeed(speed)`. In turbo mode `state.mode` becomes `'normal'`. |
 | `setOscillation(on)`, `setOscillationOn()`, `setOscillationOff()` | `toggleOscillation(on)`, `turnOnOscillation()`, `turnOffOscillation()` |
 | `setDisplay(on)`, `setMute(on)` | `toggleDisplay(on)`, `toggleMute(on)` |
 | `setTimer(hours, action?)` | `setTimer(seconds, action?)` |
-| `getTimer()` resolving a boolean | `refreshTimer()` resolving the `Timer` or `null` |
+| `getTimer()` resolving a boolean | `update()` then `refreshTimer()`, resolving the `Timer` or `null` |
 
 The on/off fields are now the strings `'on'` and `'off'`. Compare with `=== 'on'`, because `'off'` is truthy.
 
-`setTimer()` no longer enforces the 12-hour limit. `clearTimer()` no longer looks up the timer id, so call `refreshTimer()` before it.
+`supports('timer')` is `false` because real tower fans reject the timer commands that 1.x and pyvesync use. `setTimer()` and `clearTimer()` still send them. `setTimer()` no longer enforces the 12-hour limit, and `clearTimer()` no longer looks up the timer id.
+
+To read a timer started on the fan or in the VeSync app, call `update()` and then `refreshTimer()`. `update()` alone leaves a cancelled timer in `state.timer`. See [divergences/fan.md](divergences/fan.md#tower-fan-timer).
 
 ## Outlets
 

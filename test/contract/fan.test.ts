@@ -5,7 +5,7 @@ import { contractSuite, rewriteTrace } from '../helpers/contract';
 
 // Intentional divergences, described in docs/divergences/fan.md. Affected traces are replayed
 // in full with only the affected expectations rewritten.
-const REASON = 'pyvesync bug fixed (docs/divergences/fan.md)';
+const REASON = 'intentional difference from pyvesync (docs/divergences/fan.md)';
 
 const SET_STATUS: Record<string, [string, string]> = {
   setOscillationSwitch: ['oscillationSwitch', 'oscillationSetStatus'],
@@ -30,6 +30,7 @@ function correct(trace: Json): void {
       delete fixed[k];
     }
     const before = now('fanLevel');
+    const modeBefore = now('mode');
     Object.assign(recorded, step.state);
     step.state ??= {};
     const call: Json | undefined = step.calls[0];
@@ -49,7 +50,10 @@ function correct(trace: Json): void {
         delete fixed.fanLevel;
         delete fixed.fanSetLevel;
       }
+      // A speed change takes the fan out of turbo.
+      if (ok && modeBefore === 'turbo') fixed.mode = 'normal';
     }
+    if (ok && (payload.method === 'setTowerFanMode' || payload.method === 'setFanMode')) delete fixed.mode;
 
     if (!pedestal && ok && SET_STATUS[payload.method]) {
       const [wire, key] = SET_STATUS[payload.method];
@@ -64,6 +68,7 @@ function correct(trace: Json): void {
       const res = pedestal ? parseModel<PedestalFanResult>(PedestalFanResultSchema, details) : null;
       if (res) {
         delete fixed.fanLevel;
+        delete fixed.mode;
         fixed.oscillationCoordinates = res.oscillationCoordinate;
         if (res.oscillationRange) fixed.oscillationRange = res.oscillationRange;
       }
