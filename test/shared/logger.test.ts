@@ -31,7 +31,8 @@ function captureConsole(t: TestContext): Record<string, string> {
   for (const l of LEVELS) {
     out[l] = '';
     const stream = new Writable({ write(chunk, _enc, done) { out[l] += String(chunk); done(); } });
-    const real = new Console({ stdout: stream, stderr: stream });
+    // npm sets FORCE_COLOR when it runs scripts from a terminal, as `npm publish` does.
+    const real = new Console({ stdout: stream, stderr: stream, colorMode: false });
     t.mock.method(console, l, (...a: unknown[]) => real[l](...a));
   }
   return out;
